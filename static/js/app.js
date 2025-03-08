@@ -100,9 +100,9 @@ function startLocationTracking() {
         return;
     }
 
-    // Update UI to show tracking is active
-    document.getElementById('locationStatus').className = 'alert alert-success';
-    document.getElementById('locationStatus').textContent = 'Location tracking active';
+    // Update UI to show tracking is starting
+    document.getElementById('locationStatus').className = 'alert alert-info';
+    document.getElementById('locationStatus').textContent = 'Acquiring location...';
     document.getElementById('detectionResults').classList.remove('d-none');
 
     // Clear existing watch
@@ -110,18 +110,60 @@ function startLocationTracking() {
         navigator.geolocation.clearWatch(locationWatchId);
     }
 
-    // Options for more accuracy
-    const options = {
+    // Try first with high accuracy (might fail on some devices)
+    const highAccuracyOptions = {
         enableHighAccuracy: true,
-        timeout: 10000,
+        timeout: 15000,
         maximumAge: 0
     };
 
-    // Start watching position
-    locationWatchId = navigator.geolocation.watchPosition(
-        handlePositionUpdate,
-        handleLocationError,
-        options
+    // Fallback options with lower accuracy but higher chance of success
+    const fallbackOptions = {
+        enableHighAccuracy: false,
+        timeout: 30000,
+        maximumAge: 60000  // Allow cached position up to 1 minute old
+    };
+
+    // First try to get a single position to ensure we can get location
+    navigator.geolocation.getCurrentPosition(
+        function(position) {
+            // Successfully got position, now start continuous tracking
+            document.getElementById('locationStatus').className = 'alert alert-success';
+            document.getElementById('locationStatus').textContent = 'Location tracking active';
+            
+            // Update user marker with initial position
+            updateUserMarker(position.coords.latitude, position.coords.longitude);
+            
+            // Start continuous tracking
+            locationWatchId = navigator.geolocation.watchPosition(
+                handlePositionUpdate,
+                handleLocationError,
+                highAccuracyOptions
+            );
+        },
+        function(error) {
+            console.log("High accuracy position failed, trying fallback", error);
+            // Try again with less demanding options
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    document.getElementById('locationStatus').className = 'alert alert-warning';
+                    document.getElementById('locationStatus').textContent = 'Location tracking active (low accuracy mode)';
+                    
+                    // Update user marker with initial position
+                    updateUserMarker(position.coords.latitude, position.coords.longitude);
+                    
+                    // Start continuous tracking with fallback options
+                    locationWatchId = navigator.geolocation.watchPosition(
+                        handlePositionUpdate,
+                        handleLocationError,
+                        fallbackOptions
+                    );
+                },
+                handleLocationError,
+                fallbackOptions
+            );
+        },
+        highAccuracyOptions
     );
 }
 
@@ -249,33 +291,77 @@ function updateDetectionStatus(isJaywalking) {
 // Handle location error
 function handleLocationError(error) {
     let errorMessage;
+    let troubleshootingTips = '';
     
     switch(error.code) {
         case error.PERMISSION_DENIED:
-            errorMessage = "Location permission denied. Please enable location services.";
+            errorMessage = "Location permission denied.";
+            troubleshootingTips = `
+                <ul>
+                    <li>Check your browser settings to allow location access for this site</li>
+                    <li>Look for the location icon in your browser's address bar</li>
+                    <li>Try using a different browser</li>
+                </ul>
+            `;
             break;
         case error.POSITION_UNAVAILABLE:
             errorMessage = "Location information unavailable.";
+            troubleshootingTips = `
+                <ul>
+                    <li>Check if your device's GPS is enabled</li>
+                    <li>Try moving to an area with better GPS signal</li>
+                    <li>If on mobile, check if location services are enabled in device settings</li>
+                    <li>If on desktop, try using a device with built-in GPS</li>
+                </ul>
+            `;
             break;
         case error.TIMEOUT:
             errorMessage = "Location request timed out.";
+            troubleshootingTips = `
+                <ul>
+                    <li>Check your internet connection</li>
+                    <li>Try moving to an area with better GPS signal</li>
+                    <li>Try refreshing the page</li>
+                </ul>
+            `;
             break;
         default:
-            errorMessage = `Location error: ${error.message}`;
+            errorMessage = `Location error: ${error.message || "Unknown error"}`;
+            troubleshootingTips = `
+                <ul>
+                    <li>Try refreshing the page</li>
+                    <li>Check your device's location settings</li>
+                    <li>Try using a different browser or device</li>
+                </ul>
+            `;
     }
     
-    showError(errorMessage);
+    // Add button to manually set location (for testing/demo purposes)
+    troubleshootingTips += `
+        <div class="mt-3">
+            <p><strong>For testing purposes:</strong> You can set a manual location</p>
+            <button class="btn btn-sm btn-secondary" onclick="setManualLocation(1.3521, 103.8198)">Set to Singapore Center</button>
+        </div>
+    `;
+    
+    showError(errorMessage, troubleshootingTips);
+    
+    // Update status
+    document.getElementById('locationStatus').className = 'alert alert-danger';
+    document.getElementById('locationStatus').textContent = errorMessage;
 }
 
 // Display error message
-function showError(message) {
+function showError(message, troubleshootingTips = '') {
     const errorDisplay = document.getElementById('errorDisplay');
-    errorDisplay.textContent = message;
+    errorDisplay.innerHTML = `
+        <strong>${message}</strong>
+        ${troubleshootingTips ? '<hr><h6>Troubleshooting Tips:</h6>' + troubleshootingTips : ''}
+        <div class="mt-2">
+            <button class="btn btn-sm btn-primary" onclick="location.reload()">Refresh Page</button>
+        </div>
+    `;
     errorDisplay.classList.remove('d-none');
-    
-    // Make status alert show error
-    document.getElementById('locationStatus').className = 'alert alert-danger';
-    document.getElementById('locationStatus').textContent = message;
 }
 
 // Handle privacy consent
@@ -308,3 +394,45 @@ function handleDecline() {
 document.addEventListener('DOMContentLoaded', function() {
     // Privacy modal is shown by the HTML code
 });
+// Function to manually set location (for testing purposes)
+function setManualLocation(lat, lon) {
+    if (!map) {
+        initMap();
+    }
+    
+    // Update UI
+    document.getElementById('locationStatus').className = 'alert alert-warning';
+    document.getElementById('locationStatus').textContent = 'Using manually set location (for testing)';
+    document.getElementById('errorDisplay').classList.add('d-none');
+    document.getElementById('detectionResults').classList.remove('d-none');
+    
+    // Update map marker
+    updateUserMarker(lat, lon);
+    
+    // Call the check jaywalking function with manual coordinates
+    fetch('/check_jaywalking', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            latitude: lat,
+            longitude: lon
+        }),
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        // Update UI based on response
+        updateDetectionStatus(data.is_jaywalking);
+        updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
+    })
+    .catch(error => {
+        console.error('Error checking jaywalking:', error);
+        showError(`Error checking jaywalking: ${error.message}`);
+    });
+}
