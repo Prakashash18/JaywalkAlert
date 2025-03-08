@@ -88,18 +88,20 @@ function startLocationTracking() {
 
         const options = {
             enableHighAccuracy: true,
-            timeout: 5000,
+            timeout: 10000,  // Increased timeout for better reliability
             maximumAge: 0
         };
 
         try {
+            // Show instructions for better user experience
+            document.getElementById('errorDisplay').classList.add('d-none');
+            document.getElementById('detectionResults').classList.remove('d-none');
+            
             watchId = navigator.geolocation.watchPosition(
                 handlePosition,
                 handleLocationError,
                 options
             );
-
-            document.getElementById('detectionResults').classList.remove('d-none');
 
         } catch (error) {
             handleLocationError(error);
@@ -178,27 +180,44 @@ function updateDetectionDisplay(data) {
 
 function handleLocationError(error) {
     let errorMessage = 'Location tracking error: ';
-
+    const locationStatus = document.getElementById('locationStatus');
+    
     switch(error.code) {
         case error.PERMISSION_DENIED:
             errorMessage += "Location permission denied.";
+            locationStatus.innerHTML = 'Please allow location access in your browser settings to use this application.';
             break;
         case error.POSITION_UNAVAILABLE:
             errorMessage += "Location information unavailable.";
+            locationStatus.innerHTML = 'Unable to retrieve your location. Try moving to an area with better GPS signal or refresh the page.';
             break;
         case error.TIMEOUT:
             errorMessage += "Location request timed out.";
+            locationStatus.innerHTML = 'Location request timed out. Please refresh the page and try again.';
             break;
         default:
             errorMessage += error.message || "Unknown error occurred.";
+            locationStatus.innerHTML = 'Location error occurred. Please refresh the page and try again.';
     }
-
+    
+    locationStatus.className = 'alert alert-danger';
     showError(errorMessage);
 }
 
 function showError(message) {
     const errorDisplay = document.getElementById('errorDisplay');
-    errorDisplay.textContent = message;
+    errorDisplay.innerHTML = `
+        <strong>${message}</strong>
+        <hr>
+        <p>Troubleshooting tips:</p>
+        <ul>
+            <li>Make sure location services are enabled on your device</li>
+            <li>Allow location access in your browser settings</li>
+            <li>Try using a different browser if the problem persists</li>
+            <li>If using a mobile device, try moving to an area with better GPS signal</li>
+        </ul>
+        <button class="btn btn-primary btn-sm mt-2" onclick="location.reload()">Refresh Page</button>
+    `;
     errorDisplay.classList.remove('d-none');
 }
 
