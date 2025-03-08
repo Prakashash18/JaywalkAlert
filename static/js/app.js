@@ -248,8 +248,33 @@ async function handlePositionUpdate(position) {
     }
 }
 
+// Last known user position
+let lastUserPosition = null;
+const minDistanceToUpdate = 10; // Minimum distance in meters to trigger a refresh
+
 // Update user marker on map
 function updateUserMarker(lat, lon) {
+    const newPosition = { lat, lon };
+    let shouldUpdateTrafficLights = true;
+    
+    // Check if we should update the traffic lights based on distance moved
+    if (lastUserPosition) {
+        const distanceMoved = calculateDistance(
+            lastUserPosition.lat, lastUserPosition.lon,
+            newPosition.lat, newPosition.lon
+        );
+        
+        // Only update traffic lights if moved more than minDistanceToUpdate
+        shouldUpdateTrafficLights = distanceMoved >= minDistanceToUpdate;
+        
+        if (shouldUpdateTrafficLights) {
+            console.log(`User moved ${distanceMoved.toFixed(2)}m - updating traffic lights`);
+        }
+    }
+    
+    // Update the last known position
+    lastUserPosition = newPosition;
+    
     // If marker already exists, just update position
     if (userMarker) {
         userMarker.setLatLng([lat, lon]);
@@ -269,7 +294,9 @@ function updateUserMarker(lat, lon) {
     }
     
     // Show nearby traffic lights based on new position
-    showNearbyTrafficLights();
+    if (shouldUpdateTrafficLights) {
+        showNearbyTrafficLights();
+    }
 }
 
 // Update the nearest traffic light marker and info
@@ -561,7 +588,7 @@ function continueWithManualLocation(lat, lon) {
 }
 
 
-// Function to show traffic lights within 200m radius of user
+// Function to show traffic lights within 1km radius of user
 function showNearbyTrafficLights() {
     // Make sure we have user location and traffic lights data
     if (!userMarker || !window.allTrafficLights) {
@@ -575,8 +602,8 @@ function showNearbyTrafficLights() {
     trafficLightMarkers.forEach(marker => marker.remove());
     trafficLightMarkers = [];
     
-    // Distance threshold in meters (200m)
-    const radiusThreshold = 200;
+    // Distance threshold in meters (1000m = 1km)
+    const radiusThreshold = 1000;
     
     // Approximate conversion: 1 degree of latitude = ~111,139 meters
     // Calculate a rough lat/lon bound for quick initial filtering
@@ -617,7 +644,7 @@ function showNearbyTrafficLights() {
     
     console.log(`Showing ${nearbyLightsCount} traffic lights within ${radiusThreshold}m of user`);
     
-    // Add a circle to show the 200m radius
+    // Add a circle to show the 1km radius
     if (window.radiusCircle) {
         window.radiusCircle.remove();
     }
@@ -629,6 +656,12 @@ function showNearbyTrafficLights() {
         fillOpacity: 0.1,
         weight: 2
     }).addTo(map);
+    
+    // Update the UI to show the number of traffic lights displayed
+    const trafficLightCountEl = document.getElementById('trafficLightCount');
+    if (trafficLightCountEl) {
+        trafficLightCountEl.textContent = `Displaying ${nearbyLightsCount} traffic lights within ${radiusThreshold/1000}km`;
+    }
 }
 
 // Calculate distance between two points using Haversine formula
