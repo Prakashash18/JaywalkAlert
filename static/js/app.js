@@ -848,18 +848,24 @@ function updatePosition(position) {
 }
 
 
-// Placeholder for server communication - Replace with actual implementation
+// Load road segments from OpenStreetMap via our existing function
 async function loadRoadSegments(latitude, longitude, radius) {
     try {
-        const response = await fetch(`/get_road_segments?lat=${latitude}&lon=${longitude}&radius=${radius}`);
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+        showMessage('Loading road segments...', 'info');
+        
+        // Use the loadRoadSegments function from road_crossing.js
+        const segments = await window.loadRoadSegments(latitude, longitude, radius);
+        
+        // If the function returns segments directly
+        if (segments && segments.length > 0) {
+            roadSegments = segments;
         }
-        const data = await response.json();
-        roadSegments = data;
-
-        // Add road segments to the map
-        roadLayers = addRoadSegmentsToMap(roadSegments);
+        
+        // Display the road segments on the map
+        if (typeof displayRoadSegments === 'function') {
+            displayRoadSegments();
+            showMessage(`Loaded ${roadSegments.length} road segments`, 'success');
+        }p(roadSegments);
 
     } catch (error) {
         console.error("Error loading road segments:", error);
@@ -1013,4 +1019,22 @@ async function checkJaywalking(latitude, longitude) {
         console.error('Error checking jaywalking:', error);
         showError(`Error checking jaywalking: ${error.message}`);
     }
+}
+// Load roads near the user's current position
+function loadRoadsNearUser() {
+    if (!userMarker) {
+        showMessage('Please enable location tracking first', 'warning');
+        return;
+    }
+    
+    const position = userMarker.getLatLng();
+    showMessage('Loading road segments within 1km...', 'info');
+    
+    // Clear existing road segments
+    if (window.roadLayers) {
+        window.roadLayers.forEach(layer => layer.remove());
+    }
+    
+    // Load road segments
+    loadRoadSegments(position.lat, position.lng, 1000);
 }

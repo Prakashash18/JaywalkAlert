@@ -105,13 +105,38 @@ function displayRoadSegments() {
     
     // Draw road segments
     roadSegments.forEach(segment => {
+        // Color based on road type
+        let color = 'gray';
+        let weight = 2;
+        
+        switch(segment.roadType) {
+            case 'primary':
+                color = '#e74c3c';
+                weight = 4;
+                break;
+            case 'secondary':
+                color = '#f39c12';
+                weight = 3;
+                break;
+            case 'tertiary':
+                color = '#3498db';
+                weight = 2.5;
+                break;
+            case 'residential':
+                color = '#95a5a6';
+                weight = 2;
+                break;
+            default:
+                color = '#7f8c8d';
+        }
+        
         const line = L.polyline([segment.start, segment.end], {
-            color: 'gray',
-            weight: 2,
-            opacity: 0.7
+            color: color,
+            weight: weight,
+            opacity: 0.8
         });
         
-        line.bindTooltip(`${segment.roadName} (${segment.roadType})`);
+        line.bindTooltip(`${segment.roadName || 'Unnamed Road'} (${segment.roadType})`);
         line.addTo(map);
         window.roadLayers.push(line);
     });
