@@ -1,0 +1,120 @@
+A. Project Overview:
+
+I want to create a web application that detects potential jaywalking incidents in Singapore. The app should use the user's location data and a database of pedestrian traffic light locations to determine if the user is crossing a road near a traffic light and potentially not using it. The app needs to be accurate, respect user privacy, and follow Singaporean laws and ethical guidelines.
+Use code with caution.
+B. Input Data & Format:
+
+*   **Input Data:**
+    *   A CSV file named `pedestrian_signals.csv` will be provided, containing the location (latitude and longitude) of all pedestrian traffic lights in Singapore. The CSV has the following columns: `id` (integer, unique identifier for the traffic light), `lat` (float, latitude), `lon` (float, longitude).
+    *   Example data:
+        ```csv
+        id,lat,lon
+        18410,1.30154381850367,103.786891894387
+        18411,1.2930933777421,103.785304871485
+        18412,1.35595886444776,103.936264402715
+        ```
+*   **User Location:** Real-time latitude and longitude obtained from the user's browser using the Geolocation API.
+Use code with caution.
+C. Programming Languages & Technologies:
+
+*   **Backend:** Python (Flask or Django framework). Choose the framework appropriate for the task. Geopandas and Shapely libraries must be used for geospatial calculations.
+*   **Frontend:** HTML, CSS, JavaScript. JavaScript will use the browser's Geolocation API and make AJAX requests to the backend. A mapping library like Leaflet is optional, but desirable, to visually display the data.
+*   **Coordinate System:** WGS 84 (EPSG:4326) for storing and representing traffic light locations.
+Use code with caution.
+D. Functional Requirements (Core Logic):
+
+1.  **Backend API:**
+    *   Create a Flask/Django API endpoint `/check_jaywalking` that accepts POST requests with JSON data containing `latitude` and `longitude` as floating-point numbers.
+    *   The API endpoint should:
+        *   Load the `pedestrian_signals.csv` data into a GeoDataFrame upon the server's first run.
+        *   Calculate the distance from the user's location to the nearest traffic light location in the GeoDataFrame.
+        *   Return a JSON response with the following structure:
+            ```json
+            {
+              "is_jaywalking": true/false,  // True if potential jaywalking, False otherwise
+              "nearest_traffic_light_id": integer, // The ID of the closest traffic light
+              "distance": float // Distance in meters to the nearest traffic light
+            }
+            ```
+    *   Include robust error handling (e.g., for invalid input data, network errors).
+
+2.  **Proximity Detection:** The backend should calculate the distance to the nearest traffic light and check if it's within a defined buffer distance (e.g., 20 meters).
+
+3.  **Jaywalking Determination (Simple Version):** If the user is within the buffer distance, consider it a "potential jaywalking" event.
+
+4.  **Frontend Location Acquisition:**
+    *   Use `navigator.geolocation.watchPosition` to continuously monitor the user's location in the browser.
+    *   Implement `showPosition` function to send location updates to the backend API.
+    *   Handle geolocation errors gracefully (e.g., permission denied, location unavailable).
+
+5.  **Frontend Display:**
+    *   Display the status of location services (e.g., "Waiting for location...", "Location Found!") in a clear manner.
+    *   Display the results from the API (jaywalking status, distance to the nearest traffic light, traffic light ID) to the user.
+    *   (Optional) Display user location with mapping library
+
+**E. Advanced Requirements (Optional, but desirable)**
+Use code with caution.
+"Crossing the Road" Detection:
+
+Integrate OpenStreetMap data using the osmnx library to determine the presence of roads near the user's location.
+
+Calculate the angle between the user's movement direction (heading/bearing) and the road direction.
+
+Combine proximity, crossing detection, and speed to make a more accurate jaywalking determination.
+
+Error Handling: Robust error handling should be implemented.
+
+Data Caching: Implement local data storage of users location information and nearest traffic lights for faster load time, and reduced server requests.
+
+**F. Non-Functional Requirements:**
+Use code with caution.
+Performance: The app should be responsive, with minimal delay in location updates and jaywalking detection.
+
+Battery Usage: Minimize battery drain from location services (use appropriate accuracy settings, limit background updates).
+
+Security: Protect location data. Only use data for its intended purpose.
+
+Privacy: Transparently inform users about the location data being collected and its usage. Get explicit consent.
+
+Scalability: The backend should be designed to handle a reasonable number of concurrent users.
+
+Deployment: the AI software should be able to provide deployment instructions.
+
+**G. Ethical & Legal Reminders:**
+Use code with caution.
+Important! The AI-generated code should include prominent comments reminding the developer that this app is for informational purposes only and should NOT be used for any legal or enforcement purposes. Accuracy is paramount. Include disclaimers about potential liability.
+
+The AI-generated code should also point out the necessity to consult with a legal expert to ensure compliance with relevant laws and regulations of Singapore.
+
+Remind developer to be transparent about data collection and usage.
+
+**H. Example Folder Structure**
+Use code with caution.
+jaywalking_detector/
+├── backend/
+│ ├── app.py # Flask/Django application
+│ ├── traffic_light_data/
+│ │ └── pedestrian_signals.csv
+│ ├── requirements.txt # Python dependencies
+├── frontend/
+│ ├── index.html # HTML page
+│ ├── script.js # JavaScript logic
+│ └── style.css # CSS styling
+└── README.md # Project documentation
+
+**I. Request to the AI:**
+Use code with caution.
+Please provide the code (Python for the backend, HTML, CSS, and JavaScript for the frontend) along with instructions for setting up the environment and running the application based on the details given above. Emphasize the importance of handling user location securely and ethically. Be sure to cover the legal aspects too.
+
+**Key Things to Watch For in the AI's Response:**
+
+*   **Geolocation API usage:** Does it use `watchPosition` correctly? Does it handle errors?
+*   **Geopandas and Shapely implementation:** Are spatial operations done correctly? Is buffering calculated with the correct units?
+*   **Backend API:** Is the API structured correctly to receive and process the user's location?
+*   **Error handling:** Are there sufficient error handling and user-friendly messages?
+*   **Location Permissions:**  Does the front end have the proper methods to ask for location permission?
+*   **Disclaimer:** Does the AI include a prominent disclaimer regarding legal/ethical use?
+
+Remember that the AI will likely require you to refine and improve upon its initial output. This prompt is designed to give it a strong foundation!
+
+Good luck, and have fun building your app!
