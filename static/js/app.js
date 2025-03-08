@@ -449,7 +449,12 @@ function showError(message, troubleshootingTips = '') {
 // Handle privacy consent
 function handleAccept() {
     consentGranted = true;
-    bootstrap.Modal.getInstance(document.getElementById('privacyModal')).hide();
+    
+    // Hide the consent dialog without using Bootstrap Modal API
+    const consentDialog = document.getElementById('consentDialog');
+    if (consentDialog) {
+        consentDialog.style.display = 'none';
+    }
 
     // Initialize map
     initMap();
@@ -464,7 +469,12 @@ function handleAccept() {
 }
 
 function handleDecline() {
-    bootstrap.Modal.getInstance(document.getElementById('privacyModal')).hide();
+    // Hide the consent dialog without using Bootstrap Modal API
+    const consentDialog = document.getElementById('consentDialog');
+    if (consentDialog) {
+        consentDialog.style.display = 'none';
+    }
+    
     showError("Location tracking requires consent. Application functionality is limited.");
 
     // Still initialize map but don't track location
