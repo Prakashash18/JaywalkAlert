@@ -131,15 +131,42 @@ def create_app():
     def get_traffic_lights():
         """Return all traffic light locations."""
         try:
-            # Limit the number of traffic lights to 1000 to prevent performance issues
-            traffic_lights = TrafficLight.query.limit(1000).all()
+            # Get optional bounds parameters from request
+            bounds = request.args.get('bounds')
+            limit = min(int(request.args.get('limit', 1000)), 2000)
+            
+            # Query traffic lights
+            query = TrafficLight.query
+            
+            # If bounds provided, filter by coordinates
+            if bounds:
+                try:
+                    # Parse bounds format: "south,west,north,east"
+                    south, west, north, east = map(float, bounds.split(','))
+                    query = query.filter(
+                        TrafficLight.latitude >= south,
+                        TrafficLight.latitude <= north,
+                        TrafficLight.longitude >= west,
+                        TrafficLight.longitude <= east
+                    )
+                except Exception as bounds_error:
+                    logger.error(f"Error parsing bounds: {str(bounds_error)}")
+            
+            # Limit and get results
+            traffic_lights = query.limit(limit).all()
             
             # Ensure all values are native Python types to avoid serialization issues
             result = [{
                 'id': int(light.id),
                 'lat': float(light.latitude),
                 'lon': float(light.longitude)
-            } for light in traffic_lights]
+            } for light in traffic_lights if (
+                # Filter out invalid coordinates
+                light.latitude is not None and 
+                light.longitude is not None and
+                abs(light.latitude) <= 90 and
+                abs(light.longitude) <= 180
+            )]
             
             logger.info(f"Successfully retrieved {len(result)} traffic lights")
             return jsonify(result)
