@@ -42,8 +42,11 @@
         <div class="row">
             <div class="col-md-8 mx-auto">
                 <div class="card">
-                    <div class="card-header">
+                    <div class="card-header d-flex justify-content-between align-items-center">
                         <h5 class="card-title mb-0">Jaywalking Detection System</h5>
+                        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#settingsModal">
+                            <i class="bi bi-gear"></i> Settings
+                        </button>
                     </div>
                     <div class="card-body">
                         <div class="alert alert-info" role="alert" id="locationStatus">
@@ -73,6 +76,38 @@
                         <div id="errorDisplay" class="alert alert-danger d-none">
                         </div>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div class="modal fade" id="settingsModal" tabindex="-1" aria-labelledby="settingsModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="settingsModalLabel">Notification Settings</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="notificationSettingsForm">
+                        <div class="mb-3">
+                            <label for="emailAddress" class="form-label">Email Address for Alerts</label>
+                            <input type="email" class="form-control" id="emailAddress" placeholder="name@example.com" required>
+                            <div class="form-text">You will receive alerts at this email when jaywalking is detected.</div>
+                        </div>
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="enableEmailAlerts">
+                            <label class="form-check-label" for="enableEmailAlerts">Enable Email Alerts</label>
+                        </div>
+                    </form>
+                    <div id="settingsSavedAlert" class="alert alert-success d-none">
+                        Settings saved successfully!
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="saveSettingsBtn">Save Settings</button>
                 </div>
             </div>
         </div>

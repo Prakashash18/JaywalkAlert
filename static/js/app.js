@@ -237,7 +237,7 @@ async function handlePositionUpdate(position) {
         const data = await response.json();
 
         // Update UI based on response
-        updateDetectionStatus(data.is_jaywalking);
+        updateDetectionStatus(data.is_jaywalking, data.email_alert_sent);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
 
     } catch (error) {
@@ -352,12 +352,18 @@ function updateNearestTrafficLight(lightId, distance) {
 }
 
 // Update jaywalking detection status
-function updateDetectionStatus(isJaywalking) {
+function updateDetectionStatus(isJaywalking, emailSent) {
     const statusElement = document.getElementById('jaywalking-status');
 
     if (isJaywalking) {
         statusElement.className = 'alert alert-danger';
-        statusElement.textContent = 'Potential jaywalking detected!';
+        let statusText = 'Potential jaywalking detected!';
+        
+        if (emailSent) {
+            statusText += ' <i class="bi bi-envelope-check"></i> Alert email sent!';
+        }
+        
+        statusElement.innerHTML = statusText;
     } else {
         statusElement.className = 'alert alert-success';
         statusElement.textContent = 'No jaywalking detected';
@@ -473,10 +479,76 @@ function preloadImages() {
     console.log("Preloading traffic light image");
 }
 
+// Save notification settings
+function saveSettings() {
+    const email = document.getElementById('emailAddress').value;
+    const enableAlerts = document.getElementById('enableEmailAlerts').checked;
+    
+    fetch('/save_settings', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            email: email,
+            enableAlerts: enableAlerts
+        }),
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        // Show success message
+        const alertElement = document.getElementById('settingsSavedAlert');
+        alertElement.classList.remove('d-none');
+        
+        // Hide after 3 seconds
+        setTimeout(() => {
+            alertElement.classList.add('d-none');
+        }, 3000);
+        
+        console.log("Settings saved:", data);
+    })
+    .catch(error => {
+        console.error('Error saving settings:', error);
+        showError(`Error saving settings: ${error.message}`);
+    });
+}
+
+// Load user settings
+function loadSettings() {
+    fetch('/get_settings')
+    .then(response => {
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        // Update form fields
+        document.getElementById('emailAddress').value = data.email || '';
+        document.getElementById('enableEmailAlerts').checked = data.enableAlerts || false;
+        
+        console.log("Settings loaded:", data);
+    })
+    .catch(error => {
+        console.error('Error loading settings:', error);
+    });
+}
+
 // Initialize when page is loaded
 document.addEventListener('DOMContentLoaded', function() {
     // Preload images
     preloadImages();
+    
+    // Load user settings
+    loadSettings();
+    
+    // Add event listener for settings form
+    document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
     
     initMap();
 

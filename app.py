@@ -2,8 +2,11 @@ import os
 import logging
 import pandas as pd
 import geopandas as gpd
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 from shapely.geometry import Point
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
 
@@ -13,6 +16,55 @@ logger = logging.getLogger(__name__)
 
 # Initialize SQLAlchemy
 db = SQLAlchemy()
+
+# Email configuration
+def send_email_alert(recipient_email, lat, lon):
+    """Send email alert for jaywalking detection."""
+    try:
+        # Get email credentials from environment variables
+        smtp_server = os.environ.get('SMTP_SERVER', 'smtp.gmail.com')
+        smtp_port = int(os.environ.get('SMTP_PORT', 587))
+        smtp_username = os.environ.get('SMTP_USERNAME', '')
+        smtp_password = os.environ.get('SMTP_PASSWORD', '')
+        
+        if not smtp_username or not smtp_password:
+            logger.error("SMTP credentials not configured")
+            return False
+            
+        # Create message
+        msg = MIMEMultipart()
+        msg['From'] = smtp_username
+        msg['To'] = recipient_email
+        msg['Subject'] = 'Jaywalking Alert'
+        
+        # Create message body with map link
+        map_link = f"https://www.google.com/maps?q={lat},{lon}"
+        body = f"""
+        <html>
+        <body>
+        <h2>Jaywalking Detection Alert</h2>
+        <p>Potential jaywalking has been detected at the following location:</p>
+        <p>Latitude: {lat}, Longitude: {lon}</p>
+        <p><a href="{map_link}">View on Google Maps</a></p>
+        <p>This is an automated message from your Jaywalking Detection System.</p>
+        </body>
+        </html>
+        """
+        
+        msg.attach(MIMEText(body, 'html'))
+        
+        # Connect to server and send email
+        server = smtplib.SMTP(smtp_server, smtp_port)
+        server.starttls()
+        server.login(smtp_username, smtp_password)
+        server.send_message(msg)
+        server.quit()
+        
+        logger.info(f"Email alert sent to {recipient_email}")
+        return True
+    except Exception as e:
+        logger.error(f"Failed to send email: {str(e)}")
+        return False
 
 def load_traffic_lights_to_db():
     """Load traffic light data from CSV into database."""
@@ -114,11 +166,20 @@ def create_app():
                 )
                 db.session.add(incident)
                 db.session.commit()
+                
+                # Send email alert if enabled
+                if session.get('enable_email_alerts') and session.get('user_email'):
+                    send_email_alert(
+                        session.get('user_email'),
+                        user_lat,
+                        user_lon
+                    )
 
             return jsonify({
                 'is_jaywalking': bool(is_jaywalking),  # Explicitly convert to bool
                 'nearest_traffic_light_id': int(nearest_light_id),
-                'distance': float(min_distance)
+                'distance': float(min_distance),
+                'email_alert_sent': bool(is_jaywalking and session.get('enable_email_alerts', False))
             })
 
         except Exception as e:
@@ -153,6 +214,66 @@ def create_app():
         except Exception as e:
             logger.error(f"Error fetching traffic lights: {str(e)}")
             return jsonify({'error': f'Failed to fetch traffic lights: {str(e)}'}), 500
+            
+    @app.route('/save_settings', methods=['POST'])
+    def save_settings():
+        """Save user email notification settings."""
+        try:
+            data = request.get_json()
+            email = data.get('email')
+            enable_alerts = data.get('enableAlerts', False)
+            
+            if not email:
+                return jsonify({'error': 'Email address is required'}), 400
+            
+            # Import model here to avoid circular imports
+            from models import UserSettings
+            
+            # Check if settings already exist
+            settings = UserSettings.query.filter_by(email=email).first()
+            
+            if settings:
+                # Update existing settings
+                settings.enable_email_alerts = enable_alerts
+            else:
+                # Create new settings
+                settings = UserSettings(
+                    email=email,
+                    enable_email_alerts=enable_alerts
+                )
+                db.session.add(settings)
+                
+            db.session.commit()
+            
+            # Store in session for current user
+            session['user_email'] = email
+            session['enable_email_alerts'] = enable_alerts
+            
+            return jsonify({'success': True, 'message': 'Settings saved successfully'})
+            
+        except Exception as e:
+            logger.error(f"Error saving settings: {str(e)}")
+            return jsonify({'error': f'Failed to save settings: {str(e)}'}), 500
+            
+    @app.route('/get_settings', methods=['GET'])
+    def get_settings():
+        """Get user email notification settings."""
+        try:
+            # Check if we have settings in session
+            email = session.get('user_email')
+            
+            if email:
+                return jsonify({
+                    'email': email, 
+                    'enableAlerts': session.get('enable_email_alerts', False)
+                })
+            
+            # No settings found
+            return jsonify({'email': '', 'enableAlerts': False})
+            
+        except Exception as e:
+            logger.error(f"Error getting settings: {str(e)}")
+            return jsonify({'error': f'Failed to get settings: {str(e)}'}), 500
 
     return app
 
