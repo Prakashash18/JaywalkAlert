@@ -389,9 +389,20 @@ function handleLocationError(error) {
             troubleshootingTips = `
                 <ul>
                     <li>Check your browser settings to allow location access for this site</li>
-                    <li>Look for the location icon in your browser's address bar</li>
-                    <li>Try using a different browser</li>
+                    <li>Look for the location icon in your browser's address bar and click it to grant permission</li>
+                    <li>On Chrome: Click the lock/info icon in the address bar > Site settings > Location > Allow</li>
+                    <li>On Firefox: Click the shield icon in the address bar > Site permissions > Location > Allow</li>
+                    <li>On Safari: Go to Settings > Privacy > Location Services > Enable for this website</li>
                 </ul>
+                <div class="alert alert-info">
+                    <p><strong>If you've already enabled location but still see this error:</strong></p>
+                    <p>Browser permissions might be cached. Try these steps:</p>
+                    <ol>
+                        <li>Click the button below to reset permissions</li>
+                        <li>When prompted again, allow location access</li>
+                    </ol>
+                    <button class="btn btn-primary btn-sm mt-2" onclick="resetLocationPermission()">Reset Location Permission</button>
+                </div>
             `;
             break;
         case error.POSITION_UNAVAILABLE:
@@ -438,7 +449,50 @@ function handleLocationError(error) {
 
     // Update status
     document.getElementById('locationStatus').className = 'alert alert-danger';
-    document.getElementById('locationStatus').textContent = errorMessage;
+    document.getElementById('locationStatus').innerHTML = `
+        ${errorMessage}
+        <div class="mt-2">
+            <button class="btn btn-sm btn-primary" onclick="startLocationTracking()">Try Again</button>
+        </div>
+    `;
+}
+
+// Function to reset location permission
+function resetLocationPermission() {
+    if (navigator.permissions && navigator.permissions.query) {
+        navigator.permissions.query({ name: 'geolocation' })
+            .then(function(permissionStatus) {
+                console.log('Current permission state:', permissionStatus.state);
+                
+                // Request a new permission
+                showMessage('Requesting location permission again...', 'info');
+                
+                // Force a new permission prompt by clearing any internal state
+                if (locationWatchId) {
+                    navigator.geolocation.clearWatch(locationWatchId);
+                    locationWatchId = null;
+                }
+                
+                // Use a setTimeout to give browser time to reset internal state
+                setTimeout(() => {
+                    startLocationTracking();
+                }, 500);
+            })
+            .catch(function(error) {
+                console.error('Error checking permission:', error);
+                // Fallback if permissions API fails
+                startLocationTracking();
+            });
+    } else {
+        // Fallback for browsers without permissions API
+        showMessage('Your browser does not support permission management. Trying alternative method...', 'warning');
+        if (locationWatchId) {
+            navigator.geolocation.clearWatch(locationWatchId);
+            locationWatchId = null;
+        }
+        // Force refresh the page to clear any cached permissions
+        location.reload();
+    }
 }
 
 // Display error message
@@ -928,17 +982,46 @@ function isPointInPolygon(point, polygon) {
 
 
 function showMessage(message, type = 'info') {
-    const container = document.getElementById('messageContainer');
+    // First check for the messageContainer element
+    let container = document.getElementById('messageContainer');
+    
+    // If it doesn't exist, create it
     if (!container) {
-        console.warn('Message container not found:', message);
-        return;
+        console.log('Message container not found, creating one');
+        container = document.createElement('div');
+        container.id = 'messageContainer';
+        container.className = 'position-fixed top-0 end-0 p-3';
+        container.style.zIndex = '1050';
+        container.style.maxWidth = '350px';
+        document.body.appendChild(container);
     }
     
+    // Create the alert
     const alert = document.createElement('div');
-    alert.className = `alert alert-${type} mt-2`;
-    alert.textContent = message;
+    alert.className = `alert alert-${type} mt-2 shadow`;
+    alert.innerHTML = message;
+    alert.style.opacity = '0';
+    alert.style.transition = 'opacity 0.3s ease-in-out';
+    
+    // Add close button
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'btn-close float-end';
+    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.onclick = () => alert.remove();
+    alert.prepend(closeBtn);
+    
+    // Add to container
     container.appendChild(alert);
-    setTimeout(() => alert.remove(), 5000); // Remove after 5 seconds
+    
+    // Fade in
+    setTimeout(() => alert.style.opacity = '1', 10);
+    
+    // Remove after 5 seconds
+    setTimeout(() => {
+        alert.style.opacity = '0';
+        setTimeout(() => alert.remove(), 300);
+    }, 5000);
 }
 
 // Functions for the settings modal
