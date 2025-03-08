@@ -34,7 +34,7 @@ function addLegend() {
     legend.onAdd = function(map) {
         const div = L.DomUtil.create('div', 'legend');
         div.innerHTML = `
-            <div style="margin-bottom: 5px;"><i class="bi bi-traffic-light-fill text-success" style="font-size: 16px;"></i> Traffic Light</div>
+            <div style="margin-bottom: 5px;"><img src="/static/images/traffic-light.png" style="height: 20px;"> Traffic Light</div>
             <div style="margin-bottom: 5px;"><i class="bi bi-person-fill text-primary" style="font-size: 16px;"></i> Your Location</div>
             <div><i class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 16px;"></i> Nearest Traffic Light</div>
         `;
@@ -101,11 +101,11 @@ async function loadTrafficLights() {
                     if (!gridCells[cellKey]) {
                         // First light in this cell, create a marker
                         const marker = L.marker([light.lat, light.lon], {
-                            icon: L.divIcon({
-                                className: 'traffic-light-marker',
-                                html: '<i class="bi bi-traffic-light-fill text-success" style="font-size: 20px;"></i>',
-                                iconSize: [20, 20],
-                                iconAnchor: [10, 10]
+                            icon: L.icon({
+                                iconUrl: '/static/images/traffic-light.png',
+                                iconSize: [25, 40],
+                                iconAnchor: [12, 40],
+                                popupAnchor: [0, -40]
                             })
                         }).addTo(map);
                         
@@ -120,11 +120,11 @@ async function loadTrafficLights() {
                 } else {
                     // For smaller datasets, show all markers
                     const marker = L.marker([light.lat, light.lon], {
-                        icon: L.divIcon({
-                            className: 'traffic-light-marker',
-                            html: '<i class="bi bi-traffic-light-fill text-success" style="font-size: 20px;"></i>',
-                            iconSize: [20, 20],
-                            iconAnchor: [10, 10]
+                        icon: L.icon({
+                            iconUrl: '/static/images/traffic-light.png',
+                            iconSize: [25, 40],
+                            iconAnchor: [12, 40],
+                            popupAnchor: [0, -40]
                         })
                     }).addTo(map);
                     
@@ -323,13 +323,17 @@ function updateNearestTrafficLight(lightId, distance) {
 
         // Create new marker at same position but with different icon
         nearestTrafficLightMarker = L.marker([position.lat, position.lng], {
-            icon: L.divIcon({
-                className: 'nearest-traffic-light-marker',
-                html: '<i class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 20px;"></i>',
-                iconSize: [20, 20],
-                iconAnchor: [10, 10]
+            icon: L.icon({
+                iconUrl: '/static/images/traffic-light.png',
+                iconSize: [35, 55],  // Larger size to highlight it
+                iconAnchor: [17, 55],
+                popupAnchor: [0, -55],
+                className: 'nearest-traffic-light'
             })
         }).addTo(map);
+        
+        // Add a custom CSS class to make it pulse
+        document.querySelector('.nearest-traffic-light').style.filter = 'drop-shadow(0 0 10px red)';
         
         // Draw a line between user and nearest traffic light
         if (userMarker) {

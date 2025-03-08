@@ -1,3 +1,38 @@
+
+/* Styling for map container */
+#map {
+    width: 100%;
+    height: 500px;
+    border-radius: 5px;
+}
+
+/* Legend styling */
+.legend {
+    background: rgba(255, 255, 255, 0.8);
+    padding: 10px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+    color: #333;
+}
+
+/* Make nearest traffic light pulse */
+@keyframes pulse {
+    0% { filter: drop-shadow(0 0 5px red); }
+    50% { filter: drop-shadow(0 0 15px red); }
+    100% { filter: drop-shadow(0 0 5px red); }
+}
+
+.nearest-traffic-light img {
+    animation: pulse 1.5s infinite;
+}
+
+/* Ensure icons are vertically aligned in legend */
+.legend div {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
 /* Custom styles */
 
 #map {
