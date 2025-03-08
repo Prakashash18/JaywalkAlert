@@ -57,8 +57,21 @@ async function loadTrafficLights() {
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
         }
-        const trafficLights = await response.json();
-        console.log(`Loaded ${trafficLights.length} traffic lights from server`);
+        
+        const data = await response.json();
+        
+        // Check if the response contains an error message
+        if (data.error) {
+            throw new Error(data.error);
+        }
+        
+        // Check if data is an array
+        if (!Array.isArray(data)) {
+            throw new Error('Invalid response format: expected an array of traffic lights');
+        }
+        
+        console.log(`Loaded ${data.length} traffic lights from server`);
+        const trafficLights = data;
 
         // Clear previous markers
         trafficLightMarkers.forEach(marker => marker.remove());

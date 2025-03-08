@@ -135,11 +135,18 @@ def create_app():
             traffic_lights = TrafficLight.query.limit(1000).all()
             
             # Ensure all values are native Python types to avoid serialization issues
-            result = [{
-                'id': int(light.id),
-                'lat': float(light.latitude),
-                'lon': float(light.longitude)
-            } for light in traffic_lights]
+            result = []
+            for light in traffic_lights:
+                try:
+                    if light.latitude is not None and light.longitude is not None:
+                        result.append({
+                            'id': int(light.id),
+                            'lat': float(light.latitude),
+                            'lon': float(light.longitude)
+                        })
+                except (ValueError, TypeError) as e:
+                    logger.warning(f"Skipping traffic light {light.id}: {str(e)}")
+                    continue
             
             logger.info(f"Successfully retrieved {len(result)} traffic lights")
             return jsonify(result)
