@@ -4,8 +4,8 @@ let map = null;
 let userMarker = null;
 let trafficLightMarkers = [];
 
-// Make sure consentGranted is defined globally
-window.consentGranted = window.consentGranted || false;
+// Define consentGranted once globally
+let consentGranted = false;
 
 // Initialize map and show consent modal when page loads
 document.addEventListener('DOMContentLoaded', () => {
@@ -30,7 +30,7 @@ function handleAccept() {
     const modal = bootstrap.Modal.getInstance(modalElement);
     if (modal) {
         modal.hide();
-        window.consentGranted = true;
+        consentGranted = true;
         startLocationTracking();
     }
 }
@@ -77,7 +77,7 @@ async function loadTrafficLights() {
 }
 
 function startLocationTracking() {
-    if (!window.consentGranted) {
+    if (!consentGranted) {
         return;
     }
 
