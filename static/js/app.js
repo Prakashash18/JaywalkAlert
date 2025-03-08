@@ -83,7 +83,7 @@ async function loadTrafficLights() {
         
         // Use a more efficient approach with fewer markers for better performance
         // Group markers by grid cells to avoid too many individual markers
-        const gridSize = 0.001; // About 100m grid size
+        const gridSize = 0.002; // About 200m grid size for improved performance with all lights
         const gridCells = {};
         
         trafficLights.forEach(light => {
@@ -96,8 +96,8 @@ async function loadTrafficLights() {
                 const cellY = Math.floor(light.lon / gridSize);
                 const cellKey = `${cellX}_${cellY}`;
                 
-                // If this is a dense area, group markers
-                if (trafficLights.length > 500) {
+                // Always use clustering since we're loading all 11,122 traffic lights
+                if (true) {
                     if (!gridCells[cellKey]) {
                         // First light in this cell, create a marker
                         const marker = L.marker([light.lat, light.lon], {

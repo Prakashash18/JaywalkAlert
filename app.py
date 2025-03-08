@@ -131,8 +131,8 @@ def create_app():
     def get_traffic_lights():
         """Return all traffic light locations."""
         try:
-            # Limit the number of traffic lights to 1000 to prevent performance issues
-            traffic_lights = TrafficLight.query.limit(1000).all()
+            # Load all traffic lights from the database
+            traffic_lights = TrafficLight.query.all()
             
             # Ensure all values are native Python types to avoid serialization issues
             result = []
