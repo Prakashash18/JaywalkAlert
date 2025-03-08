@@ -6,6 +6,10 @@ let nearestTrafficLightMarker;
 let locationWatchId;
 let consentGranted = false;
 let polyline;
+let previousPosition = null;
+let roadDetectionActive = false;
+let roadSegments = []; // Array to store road segments
+let roadLayers = []; // Array to store Leaflet layers for road segments
 
 // Create map centered on Singapore
 function initMap() {
@@ -358,11 +362,11 @@ function updateDetectionStatus(isJaywalking, emailSent) {
     if (isJaywalking) {
         statusElement.className = 'alert alert-danger';
         let statusText = 'Potential jaywalking detected!';
-        
+
         if (emailSent) {
             statusText += ' <i class="bi bi-envelope-check"></i> Alert email sent!';
         }
-        
+
         statusElement.innerHTML = statusText;
     } else {
         statusElement.className = 'alert alert-success';
@@ -449,7 +453,7 @@ function showError(message, troubleshootingTips = '') {
 // Handle privacy consent
 function handleAccept() {
     consentGranted = true;
-    
+
     // Hide the consent dialog without using Bootstrap Modal API
     const consentDialog = document.getElementById('consentDialog');
     if (consentDialog) {
@@ -474,7 +478,7 @@ function handleDecline() {
     if (consentDialog) {
         consentDialog.style.display = 'none';
     }
-    
+
     showError("Location tracking requires consent. Application functionality is limited.");
 
     // Still initialize map but don't track location
@@ -493,7 +497,7 @@ function preloadImages() {
 function saveSettings() {
     const email = document.getElementById('emailAddress').value;
     const enableAlerts = document.getElementById('enableEmailAlerts').checked;
-    
+
     fetch('/save_settings', {
         method: 'POST',
         headers: {
@@ -514,12 +518,12 @@ function saveSettings() {
         // Show success message
         const alertElement = document.getElementById('settingsSavedAlert');
         alertElement.classList.remove('d-none');
-        
+
         // Hide after 3 seconds
         setTimeout(() => {
             alertElement.classList.add('d-none');
         }, 3000);
-        
+
         console.log("Settings saved:", data);
     })
     .catch(error => {
@@ -541,7 +545,7 @@ function loadSettings() {
         // Update form fields
         document.getElementById('emailAddress').value = data.email || '';
         document.getElementById('enableEmailAlerts').checked = data.enableAlerts || false;
-        
+
         console.log("Settings loaded:", data);
     })
     .catch(error => {
@@ -553,13 +557,13 @@ function loadSettings() {
 document.addEventListener('DOMContentLoaded', function() {
     // Preload images
     preloadImages();
-    
+
     // Load user settings
     loadSettings();
-    
+
     // Add event listener for settings form
     document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
-    
+
     initMap();
 
     // Show location status message
@@ -610,6 +614,7 @@ document.addEventListener('DOMContentLoaded', function() {
         console.error("Error loading traffic lights:", error);
     });
 });
+
 // Function to manually set location (for testing purposes)
 function setManualLocation(lat, lon) {
     if (!map) {
@@ -768,4 +773,242 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 
     return R * c; // Distance in meters
+}
+
+// Function to update position and check for road crossings
+function updatePosition(position) {
+    const { latitude, longitude, accuracy } = position.coords;
+    console.log(`Position update: ${latitude}, ${longitude} (accuracy: ${accuracy}m)`);
+
+    if (!map) return;
+
+    // Save previous position for road crossing detection
+    if (userMarker) {
+        previousPosition = userMarker.getLatLng();
+    }
+
+    // Create or update user marker
+    if (!userMarker) {
+        userMarker = L.marker([latitude, longitude], {
+            icon: L.divIcon({
+                className: 'user-marker',
+                html: '<i class="fas fa-walking fa-2x"></i>',
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            })
+        }).addTo(map);
+    } else {
+        userMarker.setLatLng([latitude, longitude]);
+    }
+
+    // Create or update accuracy circle
+    if (!userCircle) {
+        userCircle = L.circle([latitude, longitude], {
+            radius: accuracy,
+            color: '#4285F4',
+            fillColor: '#4285F4',
+            fillOpacity: 0.2,
+            weight: 1
+        }).addTo(map);
+    } else {
+        userCircle.setLatLng([latitude, longitude]);
+        userCircle.setRadius(accuracy);
+    }
+
+    // Center map on user
+    map.setView([latitude, longitude], 18);
+
+    // If traffic lights are loaded, check for jaywalking
+    if (window.trafficLightsLoaded) {
+        checkJaywalking(latitude, longitude);
+        showNearbyTrafficLights();
+
+        // Load road segments if they haven't been loaded yet
+        if (roadSegments.length === 0 && roadDetectionActive) {
+            loadRoadSegments(latitude, longitude, 1000);
+        }
+
+        // Check for road crossing
+        if (previousPosition && roadDetectionActive) {
+            const currentPosition = { lat: latitude, lng: longitude };
+            const crossingResult = checkRoadCrossing(previousPosition, currentPosition);
+
+            if (crossingResult.crossed) {
+                const statusText = crossingResult.usedTrafficLight ?
+                    `Road crossed safely at ${crossingResult.roadName} using traffic light` :
+                    `Warning: Road crossed at ${crossingResult.roadName} without using traffic light`;
+
+                showMessage(statusText, crossingResult.usedTrafficLight ? 'success' : 'warning');
+                updateCrossingStatus(statusText, crossingResult.usedTrafficLight);
+            }
+        }
+    }
+}
+
+
+// Placeholder for server communication - Replace with actual implementation
+async function loadRoadSegments(latitude, longitude, radius) {
+    try {
+        const response = await fetch(`/get_road_segments?lat=${latitude}&lon=${longitude}&radius=${radius}`);
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        const data = await response.json();
+        roadSegments = data;
+
+        // Add road segments to the map
+        roadLayers = addRoadSegmentsToMap(roadSegments);
+
+    } catch (error) {
+        console.error("Error loading road segments:", error);
+        showError(`Error loading road segments: ${error.message}`);
+    }
+}
+
+//Helper function to add road segments to the map
+function addRoadSegmentsToMap(segments) {
+    const layers = [];
+    segments.forEach(segment => {
+        const polyline = L.polyline(segment.coordinates, { color: 'purple', weight: 3 }).addTo(map);
+        polyline.roadName = segment.name;
+        layers.push(polyline);
+    });
+    return layers;
+}
+
+
+// Placeholder for road crossing detection logic - Replace with actual implementation
+function checkRoadCrossing(previousPosition, currentPosition) {
+    // Replace with your actual road crossing detection algorithm
+    // This is a placeholder, it always returns false
+    const crossed = false;
+    let usedTrafficLight = false;
+    let roadName = 'Unknown Road';
+
+    // Simulate checking for crossing and traffic light usage
+    for (let i = 0; i < roadSegments.length; i++) {
+        const segment = roadSegments[i];
+        if (isPointInPolygon(currentPosition, segment.coordinates)) {
+            crossed = true;
+            roadName = segment.name;
+            // Simulate checking if a traffic light was used
+            usedTrafficLight = Math.random() < 0.5; // 50% chance of using a traffic light
+            break;
+        }
+    }
+
+    return { crossed, usedTrafficLight, roadName };
+
+}
+
+// Helper function to check if a point is inside a polygon
+function isPointInPolygon(point, polygon) {
+  // Ray casting algorithm to check point in polygon
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const xi = polygon[i].lng, yi = polygon[i].lat;
+    const xj = polygon[j].lng, yj = polygon[j].lat;
+    const intersect = ((yi > point.lng) != (yj > point.lng))
+      && (point.lat < (xj - xi) * (point.lng - yi) / (yj - yi) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+
+function showMessage(message, type = 'info') {
+    const alert = document.createElement('div');
+    alert.className = `alert alert-${type} mt-2`;
+    alert.textContent = message;
+    document.getElementById('messageContainer').appendChild(alert);
+    setTimeout(() => alert.remove(), 5000); // Remove after 5 seconds
+}
+
+// Functions for the settings modal
+function openSettingsModal() {
+    const settingsModal = new bootstrap.Modal(document.getElementById('settingsModal'));
+    settingsModal.show();
+
+    // Pre-populate form with current settings
+    document.getElementById('emailInput').value = userSettings.email || '';
+    document.getElementById('enableAlertsToggle').checked = userSettings.enableAlerts || false;
+}
+
+// Toggle road crossing detection
+function toggleRoadDetection() {
+    roadDetectionActive = !roadDetectionActive;
+
+    const crossingStatus = document.getElementById('crossingStatus');
+
+    if (roadDetectionActive) {
+        // Enable road crossing detection
+        crossingStatus.classList.remove('d-none');
+        document.getElementById('crossingStatusText').textContent = 'Road crossing detection active';
+        crossingStatus.classList.remove('bg-danger');
+        crossingStatus.classList.add('bg-success');
+
+        // Load road segments if user location is available
+        if (userMarker) {
+            const pos = userMarker.getLatLng();
+            loadRoadSegments(pos.lat, pos.lng, 1000);
+        }
+
+        showMessage('Road crossing detection activated', 'info');
+    } else {
+        // Disable road crossing detection
+        crossingStatus.classList.add('d-none');
+
+        // Clear road segments from map
+        if (window.roadLayers) {
+            window.roadLayers.forEach(layer => layer.remove());
+            window.roadLayers = [];
+        }
+
+        showMessage('Road crossing detection deactivated', 'info');
+    }
+}
+
+// Update crossing status display
+function updateCrossingStatus(text, isSafe) {
+    const statusEl = document.getElementById('crossingStatus');
+    const textEl = document.getElementById('crossingStatusText');
+
+    if (!statusEl || !textEl) return;
+
+    statusEl.classList.remove('d-none', 'bg-success', 'bg-danger', 'bg-warning');
+    statusEl.classList.add(isSafe ? 'bg-success' : 'bg-danger');
+    textEl.textContent = text;
+
+    // Hide status after 5 seconds
+    setTimeout(() => {
+        if (roadDetectionActive) {
+            statusEl.classList.remove('bg-danger', 'bg-warning');
+            statusEl.classList.add('bg-success');
+            textEl.textContent = 'Road crossing detection active';
+        } else {
+            statusEl.classList.add('d-none');
+        }
+    }, 5000);
+}
+
+// Placeholder for jaywalking check - Replace with actual implementation
+async function checkJaywalking(latitude, longitude) {
+    try {
+        const response = await fetch('/check_jaywalking', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ latitude, longitude }),
+        });
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        const data = await response.json();
+        // Update UI based on jaywalking status
+        updateDetectionStatus(data.is_jaywalking, data.email_alert_sent);
+    } catch (error) {
+        console.error('Error checking jaywalking:', error);
+        showError(`Error checking jaywalking: ${error.message}`);
+    }
 }

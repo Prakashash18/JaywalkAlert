@@ -5,7 +5,7 @@ import geopandas as gpd
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from shapely.geometry import Point
+from shapely.geometry import Point, LineString
 from flask import Flask, render_template, request, jsonify, session
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
@@ -274,6 +274,81 @@ def create_app():
         except Exception as e:
             logger.error(f"Error getting settings: {str(e)}")
             return jsonify({'error': f'Failed to get settings: {str(e)}'}), 500
+
+    @app.route('/record_jaywalking', methods=['POST'])
+    def record_jaywalking():
+        """Record a road crossing incident without using a traffic light."""
+        try:
+            data = request.get_json()
+            user_lat = float(data.get('latitude'))
+            user_lon = float(data.get('longitude'))
+            road_name = data.get('road_name', 'Unknown Road')
+
+            # Create user location point
+            user_point = Point(user_lon, user_lat)
+            user_gdf = gpd.GeoDataFrame(geometry=[user_point], crs="EPSG:4326")
+
+            # Get all traffic lights from database
+            traffic_lights = TrafficLight.query.all()
+            traffic_light_data = {
+                'id': [t.id for t in traffic_lights],
+                'lat': [t.latitude for t in traffic_lights],
+                'lon': [t.longitude for t in traffic_lights]
+            }
+
+            # Create GeoDataFrame
+            traffic_lights_gdf = gpd.GeoDataFrame(
+                traffic_light_data,
+                geometry=[Point(xy) for xy in zip(traffic_light_data['lon'], traffic_light_data['lat'])],
+                crs="EPSG:4326"
+            )
+
+            # Calculate distances
+            distances = traffic_lights_gdf.geometry.apply(
+                lambda x: user_gdf.geometry[0].distance(x) * 111139  # Convert to meters
+            )
+
+            # Find nearest traffic light
+            min_distance_idx = distances.idxmin()
+            min_distance = distances[min_distance_idx]
+            nearest_light_id = traffic_lights_gdf.iloc[min_distance_idx]['id']
+
+            # Record the incident
+            from models import RoadCrossingIncident
+            
+            incident = RoadCrossingIncident(
+                latitude=user_lat,
+                longitude=user_lon,
+                road_name=road_name,
+                nearest_traffic_light_id=int(nearest_light_id),
+                nearest_traffic_light_distance=float(min_distance)
+            )
+            db.session.add(incident)
+            db.session.commit()
+            
+            email_alert_sent = False
+            # Send email alert if enabled
+            if session.get('enable_email_alerts') and session.get('user_email'):
+                email_alert_sent = send_email_alert(
+                    session.get('user_email'),
+                    user_lat,
+                    user_lon
+                )
+
+            return jsonify({
+                'success': True,
+                'incident_id': incident.id,
+                'road_name': road_name,
+                'nearest_traffic_light_id': int(nearest_light_id),
+                'distance_to_light': float(min_distance),
+                'email_alert_sent': email_alert_sent
+            })
+
+        except Exception as e:
+            logger.error(f"Error recording road crossing: {str(e)}")
+            return jsonify({
+                'error': f'Failed to record road crossing: {str(e)}'
+            }), 500
 
     return app
 

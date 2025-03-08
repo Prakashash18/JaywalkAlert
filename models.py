@@ -42,3 +42,21 @@ class JaywalkingIncident(db.Model):
 
     def __repr__(self):
         return f'<JaywalkingIncident {self.id} at ({self.latitude}, {self.longitude})>'
+
+class RoadCrossingIncident(db.Model):
+    """Records of road crossing incidents without using traffic lights."""
+    __tablename__ = 'road_crossing_incidents'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    latitude = db.Column(db.Float, nullable=False)
+    longitude = db.Column(db.Float, nullable=False)
+    road_name = db.Column(db.String(255))
+    nearest_traffic_light_id = db.Column(db.Integer, db.ForeignKey('traffic_lights.id'), nullable=True)
+    nearest_traffic_light_distance = db.Column(db.Float, nullable=True)  # Distance in meters
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+
+    # Relationship to traffic light
+    nearest_traffic_light = db.relationship('TrafficLight', backref='road_crossings')
+
+    def __repr__(self):
+        return f'<RoadCrossingIncident {self.id} at ({self.latitude}, {self.longitude}), Road: {self.road_name}>'
