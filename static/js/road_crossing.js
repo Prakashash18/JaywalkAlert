@@ -1,6 +1,9 @@
 
 // Road Crossing Detection Module
-let roadSegments = [];
+// Share roadSegments with the main app.js file
+if (typeof roadSegments === 'undefined') {
+    var roadSegments = [];
+}
 let crossingPoints = [];
 
 // Load road segments from OpenStreetMap

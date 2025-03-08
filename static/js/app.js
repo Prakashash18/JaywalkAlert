@@ -8,7 +8,8 @@ let consentGranted = false;
 let polyline;
 let previousPosition = null;
 let roadDetectionActive = false;
-let roadSegments = []; // Array to store road segments
+// Share roadSegments with road_crossing.js
+var roadSegments = []; // Array to store road segments
 let roadLayers = []; // Array to store Leaflet layers for road segments
 
 // Create map centered on Singapore
@@ -451,7 +452,8 @@ function showError(message, troubleshootingTips = '') {
 }
 
 // Handle privacy consent
-function handleAccept() {
+// Make function globally accessible for the onclick handler
+window.handleAccept = function() {
     consentGranted = true;
 
     // Hide the consent dialog without using Bootstrap Modal API
@@ -470,9 +472,9 @@ function handleAccept() {
             startLocationTracking();
         }
     });
-}
+};
 
-function handleDecline() {
+window.handleDecline = function() {
     // Hide the consent dialog without using Bootstrap Modal API
     const consentDialog = document.getElementById('consentDialog');
     if (consentDialog) {
@@ -484,7 +486,7 @@ function handleDecline() {
     // Still initialize map but don't track location
     initMap();
     loadTrafficLights();
-}
+};
 
 // Preload the traffic light image
 function preloadImages() {
