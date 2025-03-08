@@ -127,6 +127,20 @@ def create_app():
                 'error': 'Invalid input data'
             }), 400
 
+    @app.route('/get_traffic_lights', methods=['GET'])
+    def get_traffic_lights():
+        """Return all traffic light locations."""
+        try:
+            traffic_lights = TrafficLight.query.all()
+            return jsonify([{
+                'id': light.id,
+                'lat': light.latitude,
+                'lon': light.longitude
+            } for light in traffic_lights])
+        except Exception as e:
+            logger.error(f"Error fetching traffic lights: {str(e)}")
+            return jsonify({'error': 'Failed to fetch traffic lights'}), 500
+
     return app
 
 # Create the application instance
