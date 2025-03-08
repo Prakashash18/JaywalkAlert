@@ -1,4 +1,3 @@
-
 // Global variables
 let map;
 let userMarker;
@@ -28,7 +27,7 @@ function addLegend() {
     if (existingLegend) {
         existingLegend.remove();
     }
-    
+
     const legend = L.control({ position: 'bottomright' });
 
     legend.onAdd = function(map) {
@@ -36,8 +35,7 @@ function addLegend() {
         div.innerHTML = `
             <div style="margin-bottom: 5px;"><img src="/static/images/traffic-light.png" style="height: 20px;"> Traffic Light</div>
             <div style="margin-bottom: 5px;"><i class="bi bi-person-fill text-primary" style="font-size: 16px;"></i> Your Location</div>
-            <div style="margin-bottom: 5px;"><i class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 16px;"></i> Nearest Traffic Light</div>
-            <div><span style="display: inline-block; width: 16px; height: 3px; background-color: blue; vertical-align: middle;"></span> 200m Radius</div>
+            <div><span style="display: inline-block; width: 16px; height: 3px; background-color: blue; vertical-align: middle;"></span> 1km Radius</div>
         `;
         return div;
     };
@@ -52,25 +50,25 @@ async function loadTrafficLights() {
             console.error("Map not initialized yet");
             initMap();
         }
-        
+
         console.log("Fetching traffic lights from server...");
         const response = await fetch('/get_traffic_lights');
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
         }
-        
+
         const data = await response.json();
-        
+
         // Check if the response contains an error message
         if (data.error) {
             throw new Error(data.error);
         }
-        
+
         // Check if data is an array
         if (!Array.isArray(data)) {
             throw new Error('Invalid response format: expected an array of traffic lights');
         }
-        
+
         console.log(`Loaded ${data.length} traffic lights from server`);
         const trafficLights = data;
 
@@ -81,30 +79,30 @@ async function loadTrafficLights() {
         // Add traffic lights to map - initially don't show any
         let validLights = 0;
         let invalidLights = 0;
-        
+
         // Store all traffic lights in memory but don't add them to map yet
         let allValidTrafficLights = [];
-        
+
         trafficLights.forEach(light => {
             // Make sure latitude and longitude are valid numbers
             if (typeof light.lat === 'number' && typeof light.lon === 'number' && 
                 !isNaN(light.lat) && !isNaN(light.lon)) {
-                
+
                 allValidTrafficLights.push(light);
                 validLights++;
             } else {
                 invalidLights++;
             }
         });
-        
+
         // Store the valid lights for later use when user location is available
         window.allTrafficLights = allValidTrafficLights;
-        
+
         // If we already have user location, show nearby traffic lights
         if (userMarker) {
             showNearbyTrafficLights();
         }
-        
+
         console.log(`Successfully displayed ${trafficLightMarkers.length} traffic light markers (representing ${validLights} lights)`);
         if (invalidLights > 0) {
             console.warn(`Skipped ${invalidLights} traffic lights with invalid coordinates`);
@@ -112,7 +110,7 @@ async function loadTrafficLights() {
 
         // Add legend after loading traffic lights
         addLegend();
-        
+
         // Update UI with traffic light count
         const statusElement = document.getElementById('locationStatus');
         if (statusElement && statusElement.textContent.includes("Map initialized")) {
@@ -122,7 +120,7 @@ async function loadTrafficLights() {
                 `Map initialized with ${validLights} traffic lights (${trafficLightMarkers.length} markers).`
             );
         }
-        
+
         return true;
     } catch (error) {
         console.error('Error loading traffic lights:', error);
@@ -174,10 +172,10 @@ function startLocationTracking() {
             // Successfully got position, now start continuous tracking
             document.getElementById('locationStatus').className = 'alert alert-success';
             document.getElementById('locationStatus').textContent = 'Location tracking active';
-            
+
             // Update user marker with initial position
             updateUserMarker(position.coords.latitude, position.coords.longitude);
-            
+
             // Start continuous tracking
             locationWatchId = navigator.geolocation.watchPosition(
                 handlePositionUpdate,
@@ -192,10 +190,10 @@ function startLocationTracking() {
                 function(position) {
                     document.getElementById('locationStatus').className = 'alert alert-warning';
                     document.getElementById('locationStatus').textContent = 'Location tracking active (low accuracy mode)';
-                    
+
                     // Update user marker with initial position
                     updateUserMarker(position.coords.latitude, position.coords.longitude);
-                    
+
                     // Start continuous tracking with fallback options
                     locationWatchId = navigator.geolocation.watchPosition(
                         handlePositionUpdate,
@@ -237,11 +235,11 @@ async function handlePositionUpdate(position) {
         }
 
         const data = await response.json();
-        
+
         // Update UI based on response
         updateDetectionStatus(data.is_jaywalking);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
-        
+
     } catch (error) {
         console.error('Error checking jaywalking:', error);
         showError(`Error checking jaywalking: ${error.message}`);
@@ -256,25 +254,25 @@ const minDistanceToUpdate = 10; // Minimum distance in meters to trigger a refre
 function updateUserMarker(lat, lon) {
     const newPosition = { lat, lon };
     let shouldUpdateTrafficLights = true;
-    
+
     // Check if we should update the traffic lights based on distance moved
     if (lastUserPosition) {
         const distanceMoved = calculateDistance(
             lastUserPosition.lat, lastUserPosition.lon,
             newPosition.lat, newPosition.lon
         );
-        
+
         // Only update traffic lights if moved more than minDistanceToUpdate
         shouldUpdateTrafficLights = distanceMoved >= minDistanceToUpdate;
-        
+
         if (shouldUpdateTrafficLights) {
             console.log(`User moved ${distanceMoved.toFixed(2)}m - updating traffic lights`);
         }
     }
-    
+
     // Update the last known position
     lastUserPosition = newPosition;
-    
+
     // If marker already exists, just update position
     if (userMarker) {
         userMarker.setLatLng([lat, lon]);
@@ -288,11 +286,11 @@ function updateUserMarker(lat, lon) {
                 iconAnchor: [10, 10]
             })
         }).addTo(map);
-        
+
         // Center map on user's location
         map.setView([lat, lon], 18);
     }
-    
+
     // Show nearby traffic lights based on new position
     if (shouldUpdateTrafficLights) {
         showNearbyTrafficLights();
@@ -305,7 +303,7 @@ function updateNearestTrafficLight(lightId, distance) {
     if (nearestTrafficLightMarker) {
         nearestTrafficLightMarker.remove();
     }
-    
+
     // Remove previous polyline if exists
     if (polyline) {
         polyline.remove();
@@ -327,10 +325,10 @@ function updateNearestTrafficLight(lightId, distance) {
                 className: 'nearest-traffic-light'
             })
         }).addTo(map);
-        
+
         // Add a custom CSS class to make it pulse
         document.querySelector('.nearest-traffic-light').style.filter = 'drop-shadow(0 0 10px red)';
-        
+
         // Draw a line between user and nearest traffic light
         if (userMarker) {
             polyline = L.polyline([
@@ -356,7 +354,7 @@ function updateNearestTrafficLight(lightId, distance) {
 // Update jaywalking detection status
 function updateDetectionStatus(isJaywalking) {
     const statusElement = document.getElementById('jaywalking-status');
-    
+
     if (isJaywalking) {
         statusElement.className = 'alert alert-danger';
         statusElement.textContent = 'Potential jaywalking detected!';
@@ -370,7 +368,7 @@ function updateDetectionStatus(isJaywalking) {
 function handleLocationError(error) {
     let errorMessage;
     let troubleshootingTips = '';
-    
+
     switch(error.code) {
         case error.PERMISSION_DENIED:
             errorMessage = "Location permission denied.";
@@ -413,7 +411,7 @@ function handleLocationError(error) {
                 </ul>
             `;
     }
-    
+
     // Add button to manually set location (for testing/demo purposes)
     troubleshootingTips += `
         <div class="mt-3">
@@ -421,9 +419,9 @@ function handleLocationError(error) {
             <button class="btn btn-sm btn-secondary" onclick="setManualLocation(1.3521, 103.8198)">Set to Singapore Center</button>
         </div>
     `;
-    
+
     showError(errorMessage, troubleshootingTips);
-    
+
     // Update status
     document.getElementById('locationStatus').className = 'alert alert-danger';
     document.getElementById('locationStatus').textContent = errorMessage;
@@ -446,10 +444,10 @@ function showError(message, troubleshootingTips = '') {
 function handleAccept() {
     consentGranted = true;
     bootstrap.Modal.getInstance(document.getElementById('privacyModal')).hide();
-    
+
     // Initialize map
     initMap();
-    
+
     // First load traffic lights
     loadTrafficLights().then(success => {
         if (success) {
@@ -462,7 +460,7 @@ function handleAccept() {
 function handleDecline() {
     bootstrap.Modal.getInstance(document.getElementById('privacyModal')).hide();
     showError("Location tracking requires consent. Application functionality is limited.");
-    
+
     // Still initialize map but don't track location
     initMap();
     loadTrafficLights();
@@ -471,7 +469,7 @@ function handleDecline() {
 // Initialize when page is loaded
 document.addEventListener('DOMContentLoaded', function() {
     initMap();
-    
+
     // Show location status message
     document.getElementById('locationStatus').innerHTML = `
         <div class="alert alert-info">
@@ -482,11 +480,11 @@ document.addEventListener('DOMContentLoaded', function() {
             </button>
         </div>
     `;
-    
+
     // Load traffic lights immediately
     loadTrafficLights().then(success => {
         console.log("Traffic lights loaded:", success);
-        
+
         // Add event listener for the start location button - check if it exists first
         const startButton = document.getElementById('startLocationButton');
         if (startButton) {
@@ -496,7 +494,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 startLocationTracking();
             });
         }
-        
+
         // Add event listeners for debug buttons - check if they exist first
         const refreshButton = document.getElementById('refreshTrafficLights');
         if (refreshButton) {
@@ -504,7 +502,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 loadTrafficLights();
             });
         }
-        
+
         const findNearestButton = document.getElementById('findNearestTrafficLight');
         if (findNearestButton) {
             findNearestButton.addEventListener('click', function() {
@@ -513,7 +511,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 setManualLocation(manualLat, manualLon);
             });
         }
-        
+
         // Display traffic lights count for debugging
         console.log(`Displayed ${trafficLightMarkers.length} traffic lights on map`);
     }).catch(error => {
@@ -525,7 +523,7 @@ function setManualLocation(lat, lon) {
     if (!map) {
         initMap();
     }
-    
+
     // Ensure traffic lights are loaded
     if (trafficLightMarkers.length === 0) {
         loadTrafficLights().then(() => {
@@ -550,12 +548,12 @@ function continueWithManualLocation(lat, lon) {
     `;
     document.getElementById('errorDisplay').classList.add('d-none');
     document.getElementById('detectionResults').classList.remove('d-none');
-    
+
     // Update map marker
     updateUserMarker(lat, lon);
-    
+
     console.log(`Testing with manual location: ${lat}, ${lon}`);
-    
+
     // Call the check jaywalking function with manual coordinates
     fetch('/check_jaywalking', {
         method: 'POST',
@@ -577,7 +575,7 @@ function continueWithManualLocation(lat, lon) {
         // Update UI based on response
         updateDetectionStatus(data.is_jaywalking);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
-        
+
         // Log success for debugging
         console.log("Successfully checked jaywalking with manual location:", data);
     })
@@ -594,35 +592,35 @@ function showNearbyTrafficLights() {
     if (!userMarker || !window.allTrafficLights) {
         return;
     }
-    
+
     // Get user position
     const userPos = userMarker.getLatLng();
-    
+
     // Clear any existing traffic light markers
     trafficLightMarkers.forEach(marker => marker.remove());
     trafficLightMarkers = [];
-    
+
     // Distance threshold in meters (1000m = 1km)
     const radiusThreshold = 1000;
-    
+
     // Approximate conversion: 1 degree of latitude = ~111,139 meters
     // Calculate a rough lat/lon bound for quick initial filtering
     const approxDegreeDelta = radiusThreshold / 111139;
-    
+
     let nearbyLightsCount = 0;
-    
+
     // Loop through all traffic lights
     window.allTrafficLights.forEach(light => {
         // Quick filter by approximate bounds (much faster than precise calculation)
         if (Math.abs(light.lat - userPos.lat) <= approxDegreeDelta && 
             Math.abs(light.lon - userPos.lng) <= approxDegreeDelta) {
-            
+
             // More precise distance calculation using Haversine formula
             const distance = calculateDistance(
                 userPos.lat, userPos.lng, 
                 light.lat, light.lon
             );
-            
+
             // If within threshold, add marker
             if (distance <= radiusThreshold) {
                 const marker = L.marker([light.lat, light.lon], {
@@ -633,7 +631,7 @@ function showNearbyTrafficLights() {
                         popupAnchor: [0, -40]
                     })
                 }).addTo(map);
-                
+
                 marker.lightId = light.id;
                 marker.bindPopup(`Traffic Light ID: ${light.id}<br>Distance: ${distance.toFixed(2)}m`);
                 trafficLightMarkers.push(marker);
@@ -641,14 +639,14 @@ function showNearbyTrafficLights() {
             }
         }
     });
-    
+
     console.log(`Showing ${nearbyLightsCount} traffic lights within ${radiusThreshold}m of user`);
-    
+
     // Add a circle to show the 1km radius
     if (window.radiusCircle) {
         window.radiusCircle.remove();
     }
-    
+
     window.radiusCircle = L.circle([userPos.lat, userPos.lng], {
         radius: radiusThreshold,
         color: 'blue',
@@ -656,7 +654,7 @@ function showNearbyTrafficLights() {
         fillOpacity: 0.1,
         weight: 2
     }).addTo(map);
-    
+
     // Update the UI to show the number of traffic lights displayed
     const trafficLightCountEl = document.getElementById('trafficLightCount');
     if (trafficLightCountEl) {
@@ -676,6 +674,6 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
               Math.cos(φ1) * Math.cos(φ2) *
               Math.sin(Δλ/2) * Math.sin(Δλ/2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    
+
     return R * c; // Distance in meters
 }
