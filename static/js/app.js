@@ -1059,8 +1059,11 @@ function toggleRoadDetection() {
 
         // Load road segments if user location is available
         if (userMarker) {
-            const pos = userMarker.getLatLng();
+            console.log("Loading road segments for detection");
             loadRoadsNearUser();
+        } else {
+            console.warn("User location not available, can't load road segments");
+            showMessage('Enable location tracking to detect road crossings', 'warning');
         }
 
         showMessage('Road crossing detection activated', 'info');
@@ -1144,15 +1147,37 @@ function loadRoadsNearUser() {
         window.roadLayers = [];
     }
     
+    // Log available functions for debugging
+    console.log("Available functions:", {
+        "window.loadRoadSegments": typeof window.loadRoadSegments === 'function',
+        "loadRoadSegments": typeof loadRoadSegments === 'function',
+        "window.displayRoadSegments": typeof window.displayRoadSegments === 'function',
+        "displayRoadSegments": typeof displayRoadSegments === 'function'
+    });
+    
     // Load road segments
     if (typeof window.loadRoadSegments === 'function') {
         // If it's defined in road_crossing.js
         window.loadRoadSegments(position.lat, position.lng, 1000)
             .then(segments => {
+                console.log(`Loaded ${segments.length} road segments from API`);
+                // Make sure roadSegments is updated globally
+                window.roadSegments = segments;
                 roadSegments = segments;
-                if (typeof displayRoadSegments === 'function') {
+                
+                // Call the display function directly from window if available
+                if (typeof window.displayRoadSegments === 'function') {
+                    console.log("Calling window.displayRoadSegments()");
+                    window.displayRoadSegments();
+                } else if (typeof displayRoadSegments === 'function') {
+                    console.log("Calling displayRoadSegments()");
                     displayRoadSegments();
+                } else {
+                    console.error("displayRoadSegments function not found");
+                    // Fallback to displaying roads manually
+                    displayRoadsManually(segments);
                 }
+                
                 showMessage(`Loaded ${segments.length} road segments`, 'success');
             })
             .catch(error => {
@@ -1160,7 +1185,53 @@ function loadRoadsNearUser() {
                 showError(`Error loading road segments: ${error.message}`);
             });
     } else {
+        console.log("Using fallback loadRoadSegments function");
         // Fallback to our own function
         loadRoadSegments(position.lat, position.lng, 1000);
     }
+}
+
+// Fallback function to display road segments if the main function isn't available
+function displayRoadsManually(segments) {
+    if (!map) {
+        console.error("Map not initialized");
+        return;
+    }
+    
+    console.log("Using fallback display function for", segments.length, "segments");
+    
+    // Clear existing road layers
+    if (window.roadLayers) {
+        window.roadLayers.forEach(layer => layer.remove());
+        window.roadLayers = [];
+    }
+    
+    window.roadLayers = [];
+    
+    // Add each road segment to the map
+    segments.forEach(segment => {
+        if (!segment.coordinates || segment.coordinates.length < 2) {
+            console.warn("Invalid segment coordinates:", segment);
+            return;
+        }
+        
+        try {
+            const polyline = L.polyline(segment.coordinates, { 
+                color: 'purple', 
+                weight: 3,
+                opacity: 0.8
+            }).addTo(map);
+            
+            // Add road name as popup if available
+            if (segment.roadName) {
+                polyline.bindPopup(`<strong>${segment.roadName}</strong>`);
+            }
+            
+            window.roadLayers.push(polyline);
+        } catch (e) {
+            console.error("Error adding road segment to map:", e, segment);
+        }
+    });
+    
+    console.log(`Displayed ${window.roadLayers.length} road segments on map`);
 }
