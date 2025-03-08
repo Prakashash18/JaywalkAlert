@@ -162,3 +162,50 @@
     box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
     line-height: 1.5;
 }
+/* Map styling */
+#map {
+    height: 400px;
+    width: 100%;
+    border-radius: 5px;
+    margin-bottom: 20px;
+}
+
+/* User marker */
+.user-marker {
+    text-shadow: 0px 0px 3px white;
+}
+
+/* Traffic light marker */
+.traffic-light-marker {
+    text-shadow: 0px 0px 3px white;
+}
+
+/* Nearest traffic light marker */
+.nearest-traffic-light-marker {
+    text-shadow: 0px 0px 3px white;
+    animation: pulse 1.5s infinite;
+}
+
+/* Pulse animation for nearest traffic light */
+@keyframes pulse {
+    0% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1.2);
+        opacity: 0.8;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+/* Legend styling */
+.legend {
+    background-color: rgba(255, 255, 255, 0.8);
+    padding: 10px;
+    border-radius: 5px;
+    box-shadow: 0 0 5px rgba(0, 0, 0, 0.2);
+}

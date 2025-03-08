@@ -96,23 +96,6 @@
             });
             privacyModal.show();
         });
-        
-        // These functions are declared here to prevent duplicate declarations
-        // They call the functions defined in app.js
-        function handleAccept() {
-            window.consentGranted = true;
-            var privacyModal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
-            privacyModal.hide();
-            startLocationTracking();
-        }
-
-        function handleDecline() {
-            var privacyModal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
-            privacyModal.hide();
-            document.getElementById('locationStatus').innerHTML = 
-                'Location tracking disabled. Please refresh the page and allow location access.';
-            document.getElementById('locationStatus').className = 'alert alert-warning';
-        }
     </script>
 </body>
 </html>
