@@ -45,6 +45,11 @@ function handleDecline() {
     }
 }
 
+// Make sure consentGranted is defined if not already in the file
+if (typeof consentGranted === 'undefined') {
+    let consentGranted = false;
+}
+
 async function loadTrafficLights() {
     try {
         const response = await fetch('/get_traffic_lights');
