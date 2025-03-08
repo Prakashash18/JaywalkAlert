@@ -44,7 +44,7 @@ function addLegend() {
         div.innerHTML = `
             <div style="margin-bottom: 5px;"><strong>Legend</strong></div>
             <div style="display: flex; align-items: center; margin-bottom: 5px;">
-                <i class="bi bi-traffic-light-fill text-warning" style="font-size: 16px; margin-right: 5px;"></i> Traffic Light
+                <i class="bi bi-signpost-2-fill text-success" style="font-size: 16px; margin-right: 5px;"></i> Pedestrian Signal
             </div>
             <div style="display: flex; align-items: center; margin-bottom: 5px;">
                 <i class="bi bi-person-fill text-primary" style="font-size: 16px; margin-right: 5px;"></i> Your Location
@@ -53,7 +53,7 @@ function addLegend() {
                 <i class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 16px; margin-right: 5px;"></i> Nearest Traffic Light
             </div>
             <div style="display: flex; align-items: center;">
-                <div style="width: 15px; height: 15px; border-radius: 50%; border: 2px solid #3388ff; margin-right: 5px;"></div> Distance (20m)
+                <div style="width: 15px; height: 15px; border-radius: 50%; border: 2px solid #3388ff; margin-right: 5px;"></div> Distance Circle
             </div>
         `;
         
@@ -97,6 +97,27 @@ async function loadTrafficLights() {
         // Clear existing markers
         trafficLightMarkers.forEach(marker => marker.remove());
         trafficLightMarkers = [];
+        
+        // Add traffic light markers with pedestrian signal icons
+        trafficLights.forEach(light => {
+            const marker = L.marker([light.latitude, light.longitude], {
+                icon: L.divIcon({
+                    className: 'traffic-light-marker',
+                    html: '<i class="bi bi-signpost-2-fill text-success" style="font-size: 20px;"></i>',
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                })
+            }).addTo(map);
+            
+            marker.lightId = light.id;
+            marker.bindPopup(`Traffic Light ID: ${light.id}<br>Type: Pedestrian Signal`);
+            trafficLightMarkers.push(marker);
+        });
+    } catch (error) {
+        console.error("Error loading traffic lights:", error);
+        showError("Failed to load traffic light data: " + error.message);
+    }
+};
 
         // Add markers for each traffic light
         trafficLights.forEach(light => {
@@ -133,13 +154,15 @@ function startLocationTracking() {
         navigator.geolocation.getCurrentPosition(
             position => {
                 updateLocation(position);
+                document.getElementById('locationStatus').innerHTML = 'Location tracking active';
+                document.getElementById('locationStatus').className = 'alert alert-success';
             },
             error => {
                 handleLocationError(error);
             },
             {
                 enableHighAccuracy: true,
-                timeout: 10000,
+                timeout: 15000,
                 maximumAge: 0
             }
         );
@@ -148,14 +171,16 @@ function startLocationTracking() {
         watchId = navigator.geolocation.watchPosition(
             position => {
                 updateLocation(position);
+                document.getElementById('locationStatus').innerHTML = 'Location tracking active';
+                document.getElementById('locationStatus').className = 'alert alert-success';
             },
             error => {
                 handleLocationError(error);
             },
             {
                 enableHighAccuracy: true,
-                timeout: 10000,
-                maximumAge: 0
+                timeout: 15000,
+                maximumAge: 5000
             }
         );
     } else {
@@ -266,23 +291,32 @@ function highlightNearestTrafficLight(lightId) {
 // Handle location tracking errors
 function handleLocationError(error) {
     let errorMsg = "Location information unavailable.";
+    console.error("Geolocation error:", error);
     
     switch (error.code) {
         case error.PERMISSION_DENIED:
-            errorMsg = "Location access denied. Please enable location services.";
+            errorMsg = "Location access denied. Please enable location services in your browser settings.";
             break;
         case error.POSITION_UNAVAILABLE:
-            errorMsg = "Location information unavailable.";
+            errorMsg = "Location information unavailable. Please check your device's GPS or network connection.";
             break;
         case error.TIMEOUT:
-            errorMsg = "Location request timed out.";
+            errorMsg = "Location request timed out. Please try again or check your network connection.";
             break;
         case error.UNKNOWN_ERROR:
-            errorMsg = "An unknown error occurred when getting location.";
+            errorMsg = "An unknown error occurred when getting location. Error: " + (error.message || "No details available");
             break;
     }
     
     showError(errorMsg);
+    
+    // If location tracking is active but failing, center map on default location
+    if (consentGranted) {
+        map.setView([1.3521, 103.8198], 13);
+        document.getElementById('jaywalking-status').textContent = 'Location tracking error. Cannot detect jaywalking.';
+        document.getElementById('jaywalking-status').className = 'alert alert-warning';
+        document.getElementById('traffic-light-info').textContent = 'Unable to calculate - location unavailable';
+    }
 }
 
 // Update jaywalking status display
