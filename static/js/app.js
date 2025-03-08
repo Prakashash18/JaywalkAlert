@@ -1,12 +1,11 @@
 // Global variables
 let watchId = null;
-let consentGranted = false;
 let map = null;
 let userMarker = null;
 let trafficLightMarkers = [];
-let privacyModal = null;
+let consentGranted = false;
 
-// Show privacy consent modal on page load
+// Initialize map and show consent modal when page loads
 document.addEventListener('DOMContentLoaded', () => {
     // Initialize map centered on Singapore
     map = L.map('map').setView([1.3521, 103.8198], 11);
@@ -17,24 +16,28 @@ document.addEventListener('DOMContentLoaded', () => {
     // Load traffic lights
     loadTrafficLights();
 
-    // Initialize and show privacy modal
-    const modalEl = document.getElementById('privacyModal');
-    privacyModal = new bootstrap.Modal(modalEl);
-
-    // Handle modal hidden event
-    modalEl.addEventListener('hidden.bs.modal', () => {
-        if (consentGranted) {
-            startLocationTracking();
-        } else {
-            document.getElementById('locationStatus').innerHTML = 
-                'Location tracking disabled. Please refresh the page to enable location tracking.';
-            document.getElementById('locationStatus').className = 'alert alert-warning';
-        }
-    });
-
-    // Show the modal
-    privacyModal.show();
+    // Show privacy modal
+    const modal = new bootstrap.Modal(document.getElementById('privacyModal'));
+    modal.show();
 });
+
+// Handle accept button click
+function handleAccept() {
+    const modal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
+    consentGranted = true;
+    modal.hide();
+    startLocationTracking();
+}
+
+// Handle decline button click
+function handleDecline() {
+    const modal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
+    consentGranted = false;
+    modal.hide();
+    document.getElementById('locationStatus').innerHTML = 
+        'Location tracking disabled. Please refresh the page to enable location tracking.';
+    document.getElementById('locationStatus').className = 'alert alert-warning';
+}
 
 async function loadTrafficLights() {
     try {
@@ -64,17 +67,6 @@ async function loadTrafficLights() {
         showError('Failed to load traffic light locations');
     }
 }
-
-// Handle consent buttons
-document.getElementById('acceptConsent').addEventListener('click', () => {
-    consentGranted = true;
-    privacyModal.hide();
-});
-
-document.getElementById('declineConsent').addEventListener('click', () => {
-    consentGranted = false;
-    privacyModal.hide();
-});
 
 function startLocationTracking() {
     if (!consentGranted) {
