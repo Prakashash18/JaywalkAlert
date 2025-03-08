@@ -1,51 +1,49 @@
-
 // Road Crossing Detection Module
 // Share roadSegments with the main app.js file
 if (typeof roadSegments === 'undefined') {
     var roadSegments = [];
 }
-let crossingPoints = [];
+let roadLayers = []; // Array to store road segment layers
 
-// Load road segments from OpenStreetMap
-async function loadRoadSegments(lat, lon, radius = 1000) {
+/**
+ * Load road segments from OpenStreetMap within a specified radius
+ * @param {number} lat - Latitude of center point
+ * @param {number} lon - Longitude of center point
+ * @param {number} radius - Radius in meters
+ * @returns {Promise<Array>} - Promise resolving to array of road segments
+ */
+async function loadRoadSegments(lat, lon, radius) {
     try {
-        console.log(`Loading road segments around (${lat}, ${lon}) with ${radius}m radius...`);
-        
-        // Define the bounding box (approximately 1km in each direction)
-        // 0.009 degrees of latitude ≈ 1km, 0.012 degrees of longitude ≈ 1km at mid-latitudes
-        const approxDegreesDelta = radius / 111139;
-        const bbox = [
-            lon - approxDegreesDelta, 
-            lat - approxDegreesDelta,
-            lon + approxDegreesDelta, 
-            lat + approxDegreesDelta
-        ].join(',');
-        
-        // Query Overpass API for roads
+        console.log(`Loading road segments within ${radius}m of (${lat}, ${lon})`);
+
+        // Overpass API query to get roads within radius
         const query = `
             [out:json];
             (
-              way["highway"]["highway"!="footway"]["highway"!="path"]["highway"!="service"]["highway"!="track"]
-                (${bbox});
+              way["highway"](around:${radius},${lat},${lon});
             );
             out body;
             >;
             out skel qt;
         `;
-        
-        const url = `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`;
-        const response = await fetch(url);
-        const data = await response.json();
-        
-        if (!data.elements) {
-            console.error("No elements found in the response");
-            return [];
+
+        // Make request to Overpass API
+        const response = await fetch('https://overpass-api.de/api/interpreter', {
+            method: 'POST',
+            body: query
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status}`);
         }
-        
-        // Extract nodes and ways from response
+
+        const data = await response.json();
+
+        // Process the OSM data to extract road segments
         const nodes = {};
         const ways = [];
-        
+
+        // First, extract all nodes and ways
         data.elements.forEach(element => {
             if (element.type === 'node') {
                 nodes[element.id] = {
@@ -56,37 +54,34 @@ async function loadRoadSegments(lat, lon, radius = 1000) {
                 ways.push(element);
             }
         });
-        
+
         // Convert ways to line segments
         const segments = [];
         ways.forEach(way => {
             const roadName = way.tags.name || 'Unnamed Road';
             const roadType = way.tags.highway || 'unknown';
-            
+
             for (let i = 0; i < way.nodes.length - 1; i++) {
                 const nodeA = nodes[way.nodes[i]];
                 const nodeB = nodes[way.nodes[i + 1]];
-                
+
                 if (nodeA && nodeB) {
                     segments.push({
                         id: `${way.id}-${i}`,
                         roadName: roadName,
                         roadType: roadType,
-                        start: [nodeA.lat, nodeA.lon],
-                        end: [nodeB.lat, nodeB.lon]
+                        coordinates: [
+                            [nodeA.lat, nodeA.lon],
+                            [nodeB.lat, nodeB.lon]
+                        ]
                     });
                 }
             }
         });
-        
+
         console.log(`Loaded ${segments.length} road segments`);
         roadSegments = segments;
-        
-        // Draw the road segments on the map if we have a map instance
-        if (window.map) {
-            displayRoadSegments();
-        }
-        
+
         return segments;
     } catch (error) {
         console.error('Error loading road segments:', error);
@@ -94,55 +89,97 @@ async function loadRoadSegments(lat, lon, radius = 1000) {
     }
 }
 
-// Display road segments on map
+/**
+ * Display road segments on the map
+ */
 function displayRoadSegments() {
-    // Clear any existing road layers
+    if (!window.map) {
+        console.error('Map not initialized');
+        return;
+    }
+
+    // Clear existing road layers
     if (window.roadLayers) {
         window.roadLayers.forEach(layer => layer.remove());
     }
-    
+
     window.roadLayers = [];
-    
-    // Draw road segments
-    roadSegments.forEach(segment => {
-        // Color based on road type
-        let color = 'gray';
-        let weight = 2;
-        
-        switch(segment.roadType) {
-            case 'primary':
-                color = '#e74c3c';
-                weight = 4;
-                break;
-            case 'secondary':
-                color = '#f39c12';
-                weight = 3;
-                break;
-            case 'tertiary':
-                color = '#3498db';
-                weight = 2.5;
-                break;
-            case 'residential':
-                color = '#95a5a6';
-                weight = 2;
-                break;
-            default:
-                color = '#7f8c8d';
+
+    // Color roads based on their type
+    const getColor = (roadType) => {
+        switch(roadType) {
+            case 'motorway': return '#e892a2';
+            case 'trunk': return '#f9b29c';
+            case 'primary': return '#fcd6a4';
+            case 'secondary': return '#f7fabf';
+            case 'tertiary': return '#b5d2f7';
+            case 'residential': return '#b8c4b8';
+            default: return '#b8c4b8';
         }
-        
-        const line = L.polyline([segment.start, segment.end], {
-            color: color,
-            weight: weight,
+    };
+
+    // Add each road segment to the map
+    roadSegments.forEach(segment => {
+        const color = getColor(segment.roadType);
+        const polyline = L.polyline(segment.coordinates, { 
+            color: color, 
+            weight: 3,
             opacity: 0.8
-        });
-        
-        line.bindTooltip(`${segment.roadName || 'Unnamed Road'} (${segment.roadType})`);
-        line.addTo(map);
-        window.roadLayers.push(line);
+        }).addTo(map);
+
+        // Add popup with road information
+        polyline.bindPopup(`
+            <strong>${segment.roadName}</strong><br>
+            Type: ${segment.roadType}
+        `);
+
+        window.roadLayers.push(polyline);
     });
-    
-    console.log(`Displayed ${roadSegments.length} road segments on map`);
+
+    // Add road type legend if not already added
+    if (!window.roadLegend) {
+        const legend = L.control({ position: 'bottomleft' });
+
+        legend.onAdd = function(map) {
+            const div = L.DomUtil.create('div', 'road-legend');
+            div.innerHTML = `
+                <h6>Road Types</h6>
+                <div class="road-legend-item">
+                    <div class="road-legend-color" style="background: #e892a2;"></div>
+                    <span>Motorway</span>
+                </div>
+                <div class="road-legend-item">
+                    <div class="road-legend-color" style="background: #f9b29c;"></div>
+                    <span>Trunk</span>
+                </div>
+                <div class="road-legend-item">
+                    <div class="road-legend-color" style="background: #fcd6a4;"></div>
+                    <span>Primary</span>
+                </div>
+                <div class="road-legend-item">
+                    <div class="road-legend-color" style="background: #f7fabf;"></div>
+                    <span>Secondary</span>
+                </div>
+                <div class="road-legend-item">
+                    <div class="road-legend-color" style="background: #b5d2f7;"></div>
+                    <span>Tertiary</span>
+                </div>
+                <div class="road-legend-item">
+                    <div class="road-legend-color" style="background: #b8c4b8;"></div>
+                    <span>Residential/Other</span>
+                </div>
+            `;
+            return div;
+        };
+
+        legend.addTo(map);
+        window.roadLegend = legend;
+    }
+
+    console.log(`Displayed ${window.roadLayers.length} road segments on map`);
 }
+
+let crossingPoints = [];
 
 // Check if user has crossed a road
 function checkRoadCrossing(prevPosition, currentPosition) {
@@ -157,15 +194,15 @@ function checkRoadCrossing(prevPosition, currentPosition) {
         if (lineSegmentsIntersect(
             startPoint[0], startPoint[1],
             endPoint[0], endPoint[1],
-            segment.start[0], segment.start[1],
-            segment.end[0], segment.end[1]
+            segment.coordinates[0][0], segment.coordinates[0][1],
+            segment.coordinates[1][0], segment.coordinates[1][1]
         )) {
             // We have an intersection! Check if there's a traffic light nearby
             const crossingPoint = findIntersectionPoint(
                 startPoint[0], startPoint[1],
                 endPoint[0], endPoint[1],
-                segment.start[0], segment.start[1],
-                segment.end[0], segment.end[1]
+                segment.coordinates[0][0], segment.coordinates[0][1],
+                segment.coordinates[1][0], segment.coordinates[1][1]
             );
             
             // Store crossing point for visualization
@@ -297,3 +334,7 @@ function findIntersectionPoint(x1, y1, x2, y2, x3, y3, x4, y4) {
         y1 + ua * (y2-y1)
     ];
 }
+
+// Export functions for use in other scripts
+window.loadRoadSegments = loadRoadSegments;
+window.displayRoadSegments = displayRoadSegments;
