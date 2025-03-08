@@ -865,7 +865,7 @@ async function loadRoadSegments(latitude, longitude, radius) {
         if (typeof displayRoadSegments === 'function') {
             displayRoadSegments();
             showMessage(`Loaded ${roadSegments.length} road segments`, 'success');
-        }p(roadSegments);
+        }
 
     } catch (error) {
         console.error("Error loading road segments:", error);
@@ -925,10 +925,16 @@ function isPointInPolygon(point, polygon) {
 
 
 function showMessage(message, type = 'info') {
+    const container = document.getElementById('messageContainer');
+    if (!container) {
+        console.warn('Message container not found:', message);
+        return;
+    }
+    
     const alert = document.createElement('div');
     alert.className = `alert alert-${type} mt-2`;
     alert.textContent = message;
-    document.getElementById('messageContainer').appendChild(alert);
+    container.appendChild(alert);
     setTimeout(() => alert.remove(), 5000); // Remove after 5 seconds
 }
 
@@ -947,24 +953,40 @@ function toggleRoadDetection() {
     roadDetectionActive = !roadDetectionActive;
 
     const crossingStatus = document.getElementById('crossingStatus');
+    const toggleBtn = document.getElementById('toggleRoadDetectionBtn');
 
     if (roadDetectionActive) {
         // Enable road crossing detection
-        crossingStatus.classList.remove('d-none');
-        document.getElementById('crossingStatusText').textContent = 'Road crossing detection active';
-        crossingStatus.classList.remove('bg-danger');
-        crossingStatus.classList.add('bg-success');
+        if (crossingStatus) {
+            crossingStatus.classList.remove('d-none');
+            const statusText = document.getElementById('crossingStatusText');
+            if (statusText) {
+                statusText.textContent = 'Road crossing detection active';
+            }
+            crossingStatus.classList.remove('bg-danger');
+            crossingStatus.classList.add('bg-success');
+        }
+        
+        if (toggleBtn) {
+            toggleBtn.classList.replace('btn-outline-secondary', 'btn-secondary');
+        }
 
         // Load road segments if user location is available
         if (userMarker) {
             const pos = userMarker.getLatLng();
-            loadRoadSegments(pos.lat, pos.lng, 1000);
+            loadRoadsNearUser();
         }
 
         showMessage('Road crossing detection activated', 'info');
     } else {
         // Disable road crossing detection
-        crossingStatus.classList.add('d-none');
+        if (crossingStatus) {
+            crossingStatus.classList.add('d-none');
+        }
+        
+        if (toggleBtn) {
+            toggleBtn.classList.replace('btn-secondary', 'btn-outline-secondary');
+        }
 
         // Clear road segments from map
         if (window.roadLayers) {
@@ -1033,8 +1055,26 @@ function loadRoadsNearUser() {
     // Clear existing road segments
     if (window.roadLayers) {
         window.roadLayers.forEach(layer => layer.remove());
+        window.roadLayers = [];
     }
     
     // Load road segments
-    loadRoadSegments(position.lat, position.lng, 1000);
+    if (typeof window.loadRoadSegments === 'function') {
+        // If it's defined in road_crossing.js
+        window.loadRoadSegments(position.lat, position.lng, 1000)
+            .then(segments => {
+                roadSegments = segments;
+                if (typeof displayRoadSegments === 'function') {
+                    displayRoadSegments();
+                }
+                showMessage(`Loaded ${segments.length} road segments`, 'success');
+            })
+            .catch(error => {
+                console.error("Error loading road segments:", error);
+                showError(`Error loading road segments: ${error.message}`);
+            });
+    } else {
+        // Fallback to our own function
+        loadRoadSegments(position.lat, position.lng, 1000);
+    }
 }
