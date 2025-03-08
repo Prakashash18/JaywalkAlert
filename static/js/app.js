@@ -10,7 +10,10 @@ let previousPosition = null;
 let roadDetectionActive = false;
 // Share roadSegments with road_crossing.js
 var roadSegments = []; // Array to store road segments
-let roadLayers = []; // Array to store Leaflet layers for road segments
+// Declare roadLayers only if not already declared
+if (typeof roadLayers === 'undefined') {
+    var roadLayers = []; // Array to store Leaflet layers for road segments
+}
 
 // Create map centered on Singapore
 function initMap() {
@@ -453,7 +456,7 @@ function showError(message, troubleshootingTips = '') {
 
 // Handle privacy consent
 // Make function globally accessible for the onclick handler
-window.handleAccept = function() {
+function handleAccept() {
     consentGranted = true;
 
     // Hide the consent dialog without using Bootstrap Modal API
@@ -474,7 +477,7 @@ window.handleAccept = function() {
     });
 };
 
-window.handleDecline = function() {
+function handleDecline() {
     // Hide the consent dialog without using Bootstrap Modal API
     const consentDialog = document.getElementById('consentDialog');
     if (consentDialog) {

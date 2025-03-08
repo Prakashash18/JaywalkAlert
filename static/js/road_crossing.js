@@ -3,7 +3,10 @@
 if (typeof roadSegments === 'undefined') {
     var roadSegments = [];
 }
-let roadLayers = []; // Array to store road segment layers
+// Use the existing roadLayers array if defined, otherwise create it
+if (typeof roadLayers === 'undefined') {
+    var roadLayers = []; // Array to store road segment layers
+}
 
 /**
  * Load road segments from OpenStreetMap within a specified radius
