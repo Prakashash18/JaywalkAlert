@@ -106,50 +106,66 @@ function startLocationTracking() {
     document.getElementById('locationStatus').className = 'alert alert-info';
     document.getElementById('locationStatus').textContent = 'Acquiring location...';
     document.getElementById('detectionResults').classList.remove('d-none');
-    document.getElementById('errorDisplay').classList.add('d-none');
 
     // Clear existing watch
     if (locationWatchId) {
         navigator.geolocation.clearWatch(locationWatchId);
     }
 
-    console.log("Requesting location access...");
+    // Try first with high accuracy (might fail on some devices)
+    const highAccuracyOptions = {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 0
+    };
 
-    // Simplified approach - try to get current position first
+    // Fallback options with lower accuracy but higher chance of success
+    const fallbackOptions = {
+        enableHighAccuracy: false,
+        timeout: 30000,
+        maximumAge: 60000  // Allow cached position up to 1 minute old
+    };
+
+    // First try to get a single position to ensure we can get location
     navigator.geolocation.getCurrentPosition(
         function(position) {
-            console.log("Successfully got initial position:", position.coords);
-            
-            // Successfully got position, show it on the map
+            // Successfully got position, now start continuous tracking
             document.getElementById('locationStatus').className = 'alert alert-success';
             document.getElementById('locationStatus').textContent = 'Location tracking active';
-            
+
             // Update user marker with initial position
             updateUserMarker(position.coords.latitude, position.coords.longitude);
-            
-            // Check jaywalking for initial position
-            checkJaywalking(position.coords.latitude, position.coords.longitude);
-            
-            // Start continuous watching with more relaxed parameters for better success
+
+            // Start continuous tracking
             locationWatchId = navigator.geolocation.watchPosition(
                 handlePositionUpdate,
                 handleLocationError,
-                {
-                    enableHighAccuracy: false,  // Use less battery, more likely to work
-                    timeout: 30000,
-                    maximumAge: 10000  // Accept positions up to 10 seconds old
-                }
+                highAccuracyOptions
             );
         },
         function(error) {
-            console.log("Failed to get initial position:", error);
-            handleLocationError(error);
+            console.log("High accuracy position failed, trying fallback", error);
+            // Try again with less demanding options
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    document.getElementById('locationStatus').className = 'alert alert-warning';
+                    document.getElementById('locationStatus').textContent = 'Location tracking active (low accuracy mode)';
+
+                    // Update user marker with initial position
+                    updateUserMarker(position.coords.latitude, position.coords.longitude);
+
+                    // Start continuous tracking with fallback options
+                    locationWatchId = navigator.geolocation.watchPosition(
+                        handlePositionUpdate,
+                        handleLocationError,
+                        fallbackOptions
+                    );
+                },
+                handleLocationError,
+                fallbackOptions
+            );
         },
-        {
-            enableHighAccuracy: false,  // More likely to succeed
-            timeout: 10000,
-            maximumAge: 60000  // Accept cached positions up to a minute old
-        }
+        highAccuracyOptions
     );
 }
 
@@ -157,16 +173,12 @@ function startLocationTracking() {
 async function handlePositionUpdate(position) {
     const userLat = position.coords.latitude;
     const userLon = position.coords.longitude;
-    
-    // Log position information
-    showDebugInfo(`Received position: ${userLat.toFixed(6)}, ${userLon.toFixed(6)} (accuracy: ${position.coords.accuracy}m)`);
 
     // Update user marker on map
     updateUserMarker(userLat, userLon);
 
     try {
         // Send position to server to check for jaywalking
-        showDebugInfo(`Sending position to server...`);
         const response = await fetch('/check_jaywalking', {
             method: 'POST',
             headers: {
@@ -183,7 +195,6 @@ async function handlePositionUpdate(position) {
         }
 
         const data = await response.json();
-        showDebugInfo(`Server response: nearest light ID ${data.nearest_traffic_light_id}, distance ${data.distance.toFixed(2)}m`);
 
         // Update UI based on response
         updateDetectionStatus(data.is_jaywalking);
@@ -191,7 +202,6 @@ async function handlePositionUpdate(position) {
 
     } catch (error) {
         console.error('Error checking jaywalking:', error);
-        showDebugInfo(`Error checking jaywalking: ${error.message}`);
         showError(`Error checking jaywalking: ${error.message}`);
     }
 }
@@ -284,7 +294,6 @@ function updateDetectionStatus(isJaywalking) {
 function handleLocationError(error) {
     let errorMessage;
     let troubleshootingTips = '';
-    console.log("Location error received:", error);
 
     switch(error.code) {
         case error.PERMISSION_DENIED:
@@ -332,15 +341,8 @@ function handleLocationError(error) {
     // Add button to manually set location (for testing/demo purposes)
     troubleshootingTips += `
         <div class="mt-3">
-            <p><strong>Since location access is not working properly, you can:</strong></p>
-            <div class="mb-2">
-                <button class="btn btn-sm btn-primary" onclick="attemptLocationAgain()">Try Location Again</button>
-            </div>
-            <p><strong>Or use a test location:</strong></p>
-            <div>
-                <button class="btn btn-sm btn-secondary" onclick="setManualLocation(1.3521, 103.8198)">Singapore Center</button>
-                <button class="btn btn-sm btn-secondary ms-1" onclick="setManualLocation(1.3099, 103.7775)">Bukit Timah</button>
-            </div>
+            <p><strong>For testing purposes:</strong> You can set a manual location</p>
+            <button class="btn btn-sm btn-secondary" onclick="setManualLocation(1.3521, 103.8198)">Set to Singapore Center</button>
         </div>
     `;
 
@@ -349,41 +351,6 @@ function handleLocationError(error) {
     // Update status
     document.getElementById('locationStatus').className = 'alert alert-danger';
     document.getElementById('locationStatus').textContent = errorMessage;
-}
-
-// Attempt location access again
-function attemptLocationAgain() {
-    document.getElementById('errorDisplay').classList.add('d-none');
-    document.getElementById('locationStatus').className = 'alert alert-info';
-    document.getElementById('locationStatus').textContent = 'Trying to get location again...';
-    
-    // Force a high-accuracy request with short timeout to check if location is working
-    navigator.geolocation.getCurrentPosition(
-        function(position) {
-            // Got a position, use it
-            console.log("Successfully got position on retry:", position);
-            handlePositionUpdate(position);
-            startLocationTracking();
-        },
-        function(error) {
-            console.log("Still failed to get location:", error);
-            // Show a simplified error message
-            document.getElementById('locationStatus').innerHTML = `
-                <div class="alert alert-warning">
-                    <p>Still having trouble getting your location.</p>
-                    <p>For testing purposes, please use one of the test locations below:</p>
-                    <div class="mt-2">
-                        <button class="btn btn-primary" onclick="setManualLocation(1.3521, 103.8198)">Use Singapore Center</button>
-                    </div>
-                </div>
-            `;
-        },
-        {
-            enableHighAccuracy: true,
-            timeout: 10000,
-            maximumAge: 0
-        }
-    );
 }
 
 // Display error message
@@ -425,41 +392,9 @@ function handleDecline() {
     loadTrafficLights();
 }
 
-// Debug helper function
-function showDebugInfo(message) {
-    const debugInfo = document.getElementById('debugInfo');
-    const debugContent = document.getElementById('debugContent');
-    
-    if (debugInfo && debugContent) {
-        debugInfo.style.display = 'block';
-        // Add timestamp
-        const time = new Date().toLocaleTimeString();
-        debugContent.innerHTML += `<div>[${time}] ${message}</div>`;
-        // Scroll to bottom
-        debugInfo.scrollTop = debugInfo.scrollHeight;
-    }
-    
-    // Also log to console
-    console.log(message);
-}
-
-// Check if browser supports geolocation
-function checkGeolocationSupport() {
-    if ('geolocation' in navigator) {
-        showDebugInfo('✓ Geolocation is supported in this browser');
-        return true;
-    } else {
-        showDebugInfo('✗ Geolocation is NOT supported in this browser');
-        return false;
-    }
-}
-
 // Initialize when page is loaded
 document.addEventListener('DOMContentLoaded', function() {
     initMap();
-    
-    // Check geolocation support
-    const hasGeolocation = checkGeolocationSupport();
     
     // Add a visible button to start location tracking
     const locationStatus = document.getElementById('locationStatus');
@@ -470,12 +405,6 @@ document.addEventListener('DOMContentLoaded', function() {
             <button id="startLocationButton" class="btn btn-primary mt-2">
                 <i class="bi bi-geo-alt"></i> Enable Location Tracking
             </button>
-            ${!hasGeolocation ? '<div class="text-danger mt-2">Warning: Your browser does not support geolocation</div>' : ''}
-            <div class="mt-2">
-                <button class="btn btn-secondary" onclick="setManualLocation(1.3521, 103.8198)">
-                    <i class="bi bi-map"></i> Use Test Location
-                </button>
-            </div>
         </div>
     `;
     
@@ -490,7 +419,6 @@ document.addEventListener('DOMContentLoaded', function() {
     // Add event listener for the start location button
     document.getElementById('startLocationButton').addEventListener('click', function() {
         consentGranted = true; // Assume consent since they clicked the button
-        showDebugInfo('User clicked location tracking button');
         startLocationTracking();
     });
 
