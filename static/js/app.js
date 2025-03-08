@@ -905,8 +905,8 @@ function updatePosition(position) {
 }
 
 
-// Load road segments from OpenStreetMap via our existing function
-async function loadRoadSegments(latitude, longitude, radius) {
+// Load road segments from OpenStreetMap via the function in road_crossing.js
+async function fetchRoadSegments(latitude, longitude, radius) {
     try {
         showMessage('Loading road segments...', 'info');
         
@@ -916,17 +916,20 @@ async function loadRoadSegments(latitude, longitude, radius) {
         // If the function returns segments directly
         if (segments && segments.length > 0) {
             roadSegments = segments;
+            console.log(`Fetched ${segments.length} road segments from OpenStreetMap`);
         }
         
         // Display the road segments on the map
-        if (typeof displayRoadSegments === 'function') {
-            displayRoadSegments();
+        if (typeof window.displayRoadSegments === 'function') {
+            window.displayRoadSegments();
             showMessage(`Loaded ${roadSegments.length} road segments`, 'success');
         }
 
+        return segments;
     } catch (error) {
         console.error("Error loading road segments:", error);
         showError(`Error loading road segments: ${error.message}`);
+        return [];
     }
 }
 
@@ -1150,45 +1153,39 @@ function loadRoadsNearUser() {
     // Log available functions for debugging
     console.log("Available functions:", {
         "window.loadRoadSegments": typeof window.loadRoadSegments === 'function',
-        "loadRoadSegments": typeof loadRoadSegments === 'function',
+        "fetchRoadSegments": typeof fetchRoadSegments === 'function',
         "window.displayRoadSegments": typeof window.displayRoadSegments === 'function',
-        "displayRoadSegments": typeof displayRoadSegments === 'function'
+        "displayRoadsManually": typeof displayRoadsManually === 'function'
     });
     
     // Load road segments
-    if (typeof window.loadRoadSegments === 'function') {
-        // If it's defined in road_crossing.js
-        window.loadRoadSegments(position.lat, position.lng, 1000)
-            .then(segments => {
-                console.log(`Loaded ${segments.length} road segments from API`);
-                // Make sure roadSegments is updated globally
-                window.roadSegments = segments;
-                roadSegments = segments;
-                
-                // Call the display function directly from window if available
-                if (typeof window.displayRoadSegments === 'function') {
-                    console.log("Calling window.displayRoadSegments()");
-                    window.displayRoadSegments();
-                } else if (typeof displayRoadSegments === 'function') {
-                    console.log("Calling displayRoadSegments()");
-                    displayRoadSegments();
-                } else {
-                    console.error("displayRoadSegments function not found");
-                    // Fallback to displaying roads manually
-                    displayRoadsManually(segments);
-                }
-                
-                showMessage(`Loaded ${segments.length} road segments`, 'success');
-            })
-            .catch(error => {
-                console.error("Error loading road segments:", error);
-                showError(`Error loading road segments: ${error.message}`);
-            });
-    } else {
-        console.log("Using fallback loadRoadSegments function");
-        // Fallback to our own function
-        loadRoadSegments(position.lat, position.lng, 1000);
-    }
+    // Use our fetchRoadSegments function which properly handles the call to window.loadRoadSegments
+    fetchRoadSegments(position.lat, position.lng, 1000)
+        .then(segments => {
+            if (!segments || segments.length === 0) {
+                console.warn("No road segments were loaded");
+                showMessage("No road segments found in this area", "warning");
+                return;
+            }
+            
+            console.log(`Loaded ${segments.length} road segments`);
+            
+            // Make sure roadSegments is updated globally
+            window.roadSegments = segments;
+            roadSegments = segments;
+            
+            // The segments should already be displayed by fetchRoadSegments,
+            // but we can add a fallback just in case
+            if (roadLayers.length === 0) {
+                console.log("No road layers created, using fallback display");
+                // Fallback to displaying roads manually
+                displayRoadsManually(segments);
+            }
+        })
+        .catch(error => {
+            console.error("Error in loadRoadsNearUser:", error);
+            showError(`Failed to load road segments: ${error.message}`);
+        });
 }
 
 // Fallback function to display road segments if the main function isn't available

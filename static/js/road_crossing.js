@@ -30,18 +30,25 @@ async function loadRoadSegments(lat, lon, radius) {
             out skel qt;
         `;
 
+        console.log("Sending Overpass API request:", query);
+        
         // Make request to Overpass API
         const response = await fetch('https://overpass-api.de/api/interpreter', {
             method: 'POST',
-            body: query
+            body: query,
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded'
+            }
         });
 
         if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+            const errorText = await response.text();
+            console.error("Overpass API error response:", errorText);
+            throw new Error(`HTTP error! status: ${response.status} - ${errorText}`);
         }
 
         const data = await response.json();
-        console.log('OSM Data:', data);
+        console.log('OSM Data received:', data);
         // Process the OSM data to extract road segments
         const nodes = {};
         const ways = [];
