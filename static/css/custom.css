@@ -1,0 +1,33 @@
+/* Minimal custom styles to complement Bootstrap */
+.card {
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.alert {
+    margin-bottom: 1rem;
+}
+
+/* Ensure modals appear on top */
+.modal {
+    z-index: 1050;
+}
+
+/* Additional spacing for better readability */
+.card-body {
+    padding: 1.5rem;
+}
+
+/* Smooth transitions for status changes */
+.alert {
+    transition: all 0.3s ease-in-out;
+}
+
+/* Ensure proper spacing in detection results */
+#detectionResults {
+    margin-top: 1.5rem;
+}
+
+/* Make status messages more prominent */
+#jaywalking-status {
+    font-weight: 500;
+}
