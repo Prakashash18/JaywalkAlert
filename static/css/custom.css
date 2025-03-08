@@ -129,6 +129,9 @@
     z-index: 1050;
     position: relative;
     margin: 1.75rem auto;
+    width: auto;
+    max-width: 500px;
+    padding: 10px;
 }
 
 .modal-content {
@@ -137,6 +140,27 @@
     border: 1px solid rgba(0,0,0,.2);
     border-radius: 0.3rem;
     outline: 0;
+    width: 100%;
+}
+
+/* Mobile responsiveness for modals */
+@media (max-width: 576px) {
+    .modal-dialog {
+        margin: 0.5rem;
+        max-width: calc(100% - 20px);
+    }
+    
+    .modal-body {
+        padding: 1rem;
+    }
+    
+    .modal-footer {
+        padding: 0.75rem;
+    }
+    
+    .modal-header {
+        padding: 0.75rem;
+    }
 }
 
 /* Make sure buttons are clickable */
