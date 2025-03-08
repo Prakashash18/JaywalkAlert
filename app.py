@@ -116,7 +116,7 @@ def create_app():
                 db.session.commit()
 
             return jsonify({
-                'is_jaywalking': is_jaywalking,
+                'is_jaywalking': bool(is_jaywalking),  # Explicitly convert to bool
                 'nearest_traffic_light_id': int(nearest_light_id),
                 'distance': float(min_distance)
             })

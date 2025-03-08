@@ -98,7 +98,8 @@
         });
         
         function handleAccept() {
-            window.consentGranted = true;
+            // Use existing global variable instead of redeclaring
+            consentGranted = true;
             var privacyModal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
             privacyModal.hide();
             startLocationTracking();
