@@ -1,60 +1,34 @@
+
 // Global variables
 let map;
 let userMarker;
-let nearestTrafficLightMarker;
 let trafficLightMarkers = [];
+let nearestTrafficLightMarker;
+let locationWatchId;
 let consentGranted = false;
-let watchId = null;
+let polyline;
 
-// Initialize the map
+// Create map centered on Singapore
 function initMap() {
-    // Create map centered on default location (will be updated with user location)
-    map = L.map('map').setView([1.3521, 103.8198], 13); // Default to Singapore
+    // Set initial view to Singapore
+    map = L.map('map').setView([1.3521, 103.8198], 13);
 
-    // Add tile layer (OpenStreetMap)
+    // Add OpenStreetMap tiles
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
 
-    // Load traffic lights after map is initialized
-    loadTrafficLights();
+    // Set map height
+    document.getElementById('map').style.height = '500px';
 }
 
-// Handle privacy consent
-function handleAccept() {
-    consentGranted = true;
-
-    // Close the modal
-    const modal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
-    modal.hide();
-
-    // Initialize map and start tracking
-    initMap();
-    startLocationTracking();
-}
-
-function handleDecline() {
-    // Show message that app requires location
-    document.getElementById('locationStatus').innerHTML = 
-        'Location permission is required to use this application. Please reload the page to grant permission.';
-    document.getElementById('locationStatus').classList.remove('alert-info');
-    document.getElementById('locationStatus').classList.add('alert-warning');
-
-    // Close the modal
-    const modal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
-    modal.hide();
-}
-
-// Show error message
-function showError(message) {
-    const errorDisplay = document.getElementById('errorDisplay');
-    errorDisplay.textContent = message;
-    errorDisplay.classList.remove('d-none');
-    console.error("Error:", message);
-}
-
-// Add legend to map
 function addLegend() {
+    // Remove existing legend if present
+    const existingLegend = document.querySelector('.legend');
+    if (existingLegend) {
+        existingLegend.remove();
+    }
+    
     const legend = L.control({ position: 'bottomright' });
 
     legend.onAdd = function(map) {
@@ -78,6 +52,7 @@ async function loadTrafficLights() {
             throw new Error(`HTTP error! status: ${response.status}`);
         }
         const trafficLights = await response.json();
+        console.log(`Loaded ${trafficLights.length} traffic lights`);
 
         // Clear previous markers
         trafficLightMarkers.forEach(marker => marker.remove());
@@ -104,115 +79,71 @@ async function loadTrafficLights() {
 
         // Add legend after loading traffic lights
         addLegend();
+        
+        return true;
     } catch (error) {
         showError(`Failed to load traffic lights: ${error.message}`);
+        return false;
     }
 }
 
 // Start location tracking
 function startLocationTracking() {
-    // Update status
-    document.getElementById('locationStatus').textContent = 'Location tracking active';
-    document.getElementById('locationStatus').classList.remove('alert-warning');
-    document.getElementById('locationStatus').classList.add('alert-info');
+    if (!consentGranted) {
+        showError("Location tracking requires consent. Please accept the privacy notice.");
+        return;
+    }
 
-    // Show detection results container
+    // Check if geolocation is available in browser
+    if (!navigator.geolocation) {
+        showError("Geolocation is not supported by your browser");
+        return;
+    }
+
+    // Update UI to show tracking is active
+    document.getElementById('locationStatus').className = 'alert alert-success';
+    document.getElementById('locationStatus').textContent = 'Location tracking active';
     document.getElementById('detectionResults').classList.remove('d-none');
 
-    // Check if geolocation is available
-    if ('geolocation' in navigator) {
-        // Get current position to center map initially
-        navigator.geolocation.getCurrentPosition(
-            updateUserLocation,
-            locationError,
-            { enableHighAccuracy: true }
-        );
-
-        // Watch position for continuous updates
-        watchId = navigator.geolocation.watchPosition(
-            updateUserLocation,
-            locationError,
-            { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 }
-        );
-    } else {
-        locationError({ message: 'Geolocation is not supported by your browser' });
-    }
-}
-
-// Stop location tracking
-function stopLocationTracking() {
-    if (watchId !== null) {
-        navigator.geolocation.clearWatch(watchId);
-        watchId = null;
-
-        // Update status
-        document.getElementById('locationStatus').textContent = 'Location tracking stopped';
-        document.getElementById('locationStatus').classList.remove('alert-info');
-        document.getElementById('locationStatus').classList.add('alert-warning');
-    }
-}
-
-// Handle location errors
-function locationError(error) {
-    let errorMessage = 'Location tracking error: ';
-
-    switch(error.code) {
-        case error.PERMISSION_DENIED:
-            errorMessage += 'Location permission denied.';
-            break;
-        case error.POSITION_UNAVAILABLE:
-            errorMessage += 'Location information unavailable.';
-            break;
-        case error.TIMEOUT:
-            errorMessage += 'Location request timed out.';
-            break;
-        default:
-            errorMessage += error.message || 'Unknown error occurred.';
+    // Clear existing watch
+    if (locationWatchId) {
+        navigator.geolocation.clearWatch(locationWatchId);
     }
 
-    document.getElementById('locationStatus').textContent = errorMessage;
-    document.getElementById('locationStatus').classList.remove('alert-info');
-    document.getElementById('locationStatus').classList.add('alert-warning');
+    // Options for more accuracy
+    const options = {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0
+    };
 
-    showError(errorMessage);
+    // Start watching position
+    locationWatchId = navigator.geolocation.watchPosition(
+        handlePositionUpdate,
+        handleLocationError,
+        options
+    );
 }
 
-// Update user location marker and check for jaywalking
-async function updateUserLocation(position) {
+// Handle successful position update
+async function handlePositionUpdate(position) {
     const userLat = position.coords.latitude;
     const userLon = position.coords.longitude;
 
-    // Center map on user's location if first time
-    if (!userMarker) {
-        map.setView([userLat, userLon], 16);
-    }
+    // Update user marker on map
+    updateUserMarker(userLat, userLon);
 
-    // Update or create user marker
-    if (userMarker) {
-        userMarker.setLatLng([userLat, userLon]);
-    } else {
-        userMarker = L.marker([userLat, userLon], {
-            icon: L.divIcon({
-                className: 'user-marker',
-                html: '<i class="bi bi-person-fill text-primary" style="font-size: 20px;"></i>',
-                iconSize: [20, 20],
-                iconAnchor: [10, 10]
-            })
-        }).addTo(map);
-        userMarker.bindPopup('Your location');
-    }
-
-    // Check for jaywalking
     try {
+        // Send position to server to check for jaywalking
         const response = await fetch('/check_jaywalking', {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json'
+                'Content-Type': 'application/json',
             },
             body: JSON.stringify({
                 latitude: userLat,
                 longitude: userLon
-            })
+            }),
         });
 
         if (!response.ok) {
@@ -220,36 +151,48 @@ async function updateUserLocation(position) {
         }
 
         const data = await response.json();
-
-        // Update jaywalking status
-        const statusElement = document.getElementById('jaywalking-status');
-        if (data.is_jaywalking) {
-            statusElement.textContent = 'Jaywalking detected!';
-            statusElement.classList.remove('alert-success');
-            statusElement.classList.add('alert-danger');
-        } else {
-            statusElement.textContent = 'No jaywalking detected';
-            statusElement.classList.remove('alert-danger');
-            statusElement.classList.add('alert-success');
-        }
-
-        // Update traffic light info
-        document.getElementById('traffic-light-info').textContent = 
-            `Distance to nearest traffic light: ${data.distance.toFixed(2)} meters`;
-
-        // Highlight nearest traffic light
+        
+        // Update UI based on response
+        updateDetectionStatus(data.is_jaywalking);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
-
+        
     } catch (error) {
+        console.error('Error checking jaywalking:', error);
         showError(`Error checking jaywalking: ${error.message}`);
     }
 }
 
-// Update marker for nearest traffic light
+// Update user marker on map
+function updateUserMarker(lat, lon) {
+    // If marker already exists, just update position
+    if (userMarker) {
+        userMarker.setLatLng([lat, lon]);
+    } else {
+        // Create new marker with custom icon
+        userMarker = L.marker([lat, lon], {
+            icon: L.divIcon({
+                className: 'user-marker',
+                html: '<i class="bi bi-person-fill text-primary" style="font-size: 20px;"></i>',
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            })
+        }).addTo(map);
+        
+        // Center map on user's location
+        map.setView([lat, lon], 18);
+    }
+}
+
+// Update the nearest traffic light marker and info
 function updateNearestTrafficLight(lightId, distance) {
     // Remove previous nearest marker if exists
     if (nearestTrafficLightMarker) {
         nearestTrafficLightMarker.remove();
+    }
+    
+    // Remove previous polyline if exists
+    if (polyline) {
+        polyline.remove();
     }
 
     // Find the traffic light marker with matching ID
@@ -267,44 +210,101 @@ function updateNearestTrafficLight(lightId, distance) {
                 iconAnchor: [10, 10]
             })
         }).addTo(map);
+        
+        // Draw a line between user and nearest traffic light
+        if (userMarker) {
+            polyline = L.polyline([
+                userMarker.getLatLng(),
+                [position.lat, position.lng]
+            ], {
+                color: 'red',
+                weight: 3,
+                opacity: 0.7,
+                dashArray: '10, 10'
+            }).addTo(map);
+        }
 
-        nearestTrafficLightMarker.bindPopup(`Nearest Traffic Light (ID: ${lightId})<br>Distance: ${distance.toFixed(2)} meters`);
+        // Update distance info in UI
+        document.getElementById('traffic-light-info').textContent = 
+            `Distance to nearest traffic light: ${distance.toFixed(2)} meters`;
+    } else {
+        document.getElementById('traffic-light-info').textContent = 
+            `Nearest traffic light not found (ID: ${lightId})`;
     }
 }
-// Handle accept privacy consent
-//function handleAccept() {
-//    consentGranted = true;
-//    
-//    // Hide modal
-//    const privacyModal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
-//    privacyModal.hide();
-//    
-//    // Start location tracking
-//    startLocationTracking();
-//}
-//
-//Handle decline privacy consent
-//function handleDecline() {
-//    // Hide modal
-//    const privacyModal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
-//    privacyModal.hide();
-//    
-//    // Show error message
-//    showError('Location tracking requires your consent. Some features may be limited.');
-//}
 
-// Handle location tracking error
-//function showError(message) {
-//    const errorDisplay = document.getElementById('errorDisplay');
-//    errorDisplay.textContent = message;
-//    errorDisplay.classList.remove('d-none');
-//    
-//    // Hide after 5 seconds
-//    setTimeout(() => {
-//        errorDisplay.classList.add('d-none');
-//    }, 5000);
-//}
+// Update jaywalking detection status
+function updateDetectionStatus(isJaywalking) {
+    const statusElement = document.getElementById('jaywalking-status');
+    
+    if (isJaywalking) {
+        statusElement.className = 'alert alert-danger';
+        statusElement.textContent = 'Potential jaywalking detected!';
+    } else {
+        statusElement.className = 'alert alert-success';
+        statusElement.textContent = 'No jaywalking detected';
+    }
+}
 
-document.addEventListener('DOMContentLoaded', function() {
+// Handle location error
+function handleLocationError(error) {
+    let errorMessage;
+    
+    switch(error.code) {
+        case error.PERMISSION_DENIED:
+            errorMessage = "Location permission denied. Please enable location services.";
+            break;
+        case error.POSITION_UNAVAILABLE:
+            errorMessage = "Location information unavailable.";
+            break;
+        case error.TIMEOUT:
+            errorMessage = "Location request timed out.";
+            break;
+        default:
+            errorMessage = `Location error: ${error.message}`;
+    }
+    
+    showError(errorMessage);
+}
+
+// Display error message
+function showError(message) {
+    const errorDisplay = document.getElementById('errorDisplay');
+    errorDisplay.textContent = message;
+    errorDisplay.classList.remove('d-none');
+    
+    // Make status alert show error
+    document.getElementById('locationStatus').className = 'alert alert-danger';
+    document.getElementById('locationStatus').textContent = message;
+}
+
+// Handle privacy consent
+function handleAccept() {
+    consentGranted = true;
+    bootstrap.Modal.getInstance(document.getElementById('privacyModal')).hide();
+    
+    // Initialize map
     initMap();
+    
+    // First load traffic lights
+    loadTrafficLights().then(success => {
+        if (success) {
+            // Then start location tracking
+            startLocationTracking();
+        }
+    });
+}
+
+function handleDecline() {
+    bootstrap.Modal.getInstance(document.getElementById('privacyModal')).hide();
+    showError("Location tracking requires consent. Application functionality is limited.");
+    
+    // Still initialize map but don't track location
+    initMap();
+    loadTrafficLights();
+}
+
+// Initialize when page is loaded
+document.addEventListener('DOMContentLoaded', function() {
+    // Privacy modal is shown by the HTML code
 });

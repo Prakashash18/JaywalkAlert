@@ -131,15 +131,21 @@ def create_app():
     def get_traffic_lights():
         """Return all traffic light locations."""
         try:
-            traffic_lights = TrafficLight.query.all()
-            return jsonify([{
-                'id': light.id,
-                'lat': light.latitude,
-                'lon': light.longitude
-            } for light in traffic_lights])
+            # Limit the number of traffic lights to 1000 to prevent performance issues
+            traffic_lights = TrafficLight.query.limit(1000).all()
+            
+            # Ensure all values are native Python types to avoid serialization issues
+            result = [{
+                'id': int(light.id),
+                'lat': float(light.latitude),
+                'lon': float(light.longitude)
+            } for light in traffic_lights]
+            
+            logger.info(f"Successfully retrieved {len(result)} traffic lights")
+            return jsonify(result)
         except Exception as e:
             logger.error(f"Error fetching traffic lights: {str(e)}")
-            return jsonify({'error': 'Failed to fetch traffic lights'}), 500
+            return jsonify({'error': f'Failed to fetch traffic lights: {str(e)}'}), 500
 
     return app
 
