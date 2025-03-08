@@ -58,7 +58,7 @@ async function loadTrafficLights() {
             throw new Error(`HTTP error! status: ${response.status}`);
         }
         const trafficLights = await response.json();
-        console.log(`Loaded ${trafficLights.length} traffic lights`);
+        console.log(`Loaded ${trafficLights.length} traffic lights from server`);
 
         // Clear previous markers
         trafficLightMarkers.forEach(marker => marker.remove());
@@ -66,30 +66,83 @@ async function loadTrafficLights() {
 
         // Add traffic lights to map
         let validLights = 0;
+        let invalidLights = 0;
+        
+        // Use a more efficient approach with fewer markers for better performance
+        // Group markers by grid cells to avoid too many individual markers
+        const gridSize = 0.001; // About 100m grid size
+        const gridCells = {};
+        
         trafficLights.forEach(light => {
             // Make sure latitude and longitude are valid numbers
             if (typeof light.lat === 'number' && typeof light.lon === 'number' && 
                 !isNaN(light.lat) && !isNaN(light.lon)) {
-                const marker = L.marker([light.lat, light.lon], {
-                    icon: L.divIcon({
-                        className: 'traffic-light-marker',
-                        html: '<i class="bi bi-traffic-light-fill text-success" style="font-size: 20px;"></i>',
-                        iconSize: [20, 20],
-                        iconAnchor: [10, 10]
-                    })
-                }).addTo(map);
-
-                marker.lightId = light.id;
-                marker.bindPopup(`Traffic Light ID: ${light.id}`);
-                trafficLightMarkers.push(marker);
+                
+                // Create a grid cell key
+                const cellX = Math.floor(light.lat / gridSize);
+                const cellY = Math.floor(light.lon / gridSize);
+                const cellKey = `${cellX}_${cellY}`;
+                
+                // If this is a dense area, group markers
+                if (trafficLights.length > 500) {
+                    if (!gridCells[cellKey]) {
+                        // First light in this cell, create a marker
+                        const marker = L.marker([light.lat, light.lon], {
+                            icon: L.divIcon({
+                                className: 'traffic-light-marker',
+                                html: '<i class="bi bi-traffic-light-fill text-success" style="font-size: 20px;"></i>',
+                                iconSize: [20, 20],
+                                iconAnchor: [10, 10]
+                            })
+                        }).addTo(map);
+                        
+                        marker.lightId = light.id;
+                        marker.bindPopup(`Traffic Light ID: ${light.id}`);
+                        trafficLightMarkers.push(marker);
+                        gridCells[cellKey] = [light.id];
+                    } else {
+                        // Already have a marker in this cell, just record the ID
+                        gridCells[cellKey].push(light.id);
+                    }
+                } else {
+                    // For smaller datasets, show all markers
+                    const marker = L.marker([light.lat, light.lon], {
+                        icon: L.divIcon({
+                            className: 'traffic-light-marker',
+                            html: '<i class="bi bi-traffic-light-fill text-success" style="font-size: 20px;"></i>',
+                            iconSize: [20, 20],
+                            iconAnchor: [10, 10]
+                        })
+                    }).addTo(map);
+                    
+                    marker.lightId = light.id;
+                    marker.bindPopup(`Traffic Light ID: ${light.id}`);
+                    trafficLightMarkers.push(marker);
+                }
+                
                 validLights++;
+            } else {
+                invalidLights++;
             }
         });
         
-        console.log(`Successfully displayed ${validLights} traffic lights on map`);
+        console.log(`Successfully displayed ${trafficLightMarkers.length} traffic light markers (representing ${validLights} lights)`);
+        if (invalidLights > 0) {
+            console.warn(`Skipped ${invalidLights} traffic lights with invalid coordinates`);
+        }
 
         // Add legend after loading traffic lights
         addLegend();
+        
+        // Update UI with traffic light count
+        const statusElement = document.getElementById('locationStatus');
+        if (statusElement && statusElement.textContent.includes("Map initialized")) {
+            const originalText = statusElement.innerHTML;
+            statusElement.innerHTML = originalText.replace(
+                "Map initialized with traffic lights.",
+                `Map initialized with ${validLights} traffic lights (${trafficLightMarkers.length} markers).`
+            );
+        }
         
         return true;
     } catch (error) {
@@ -421,23 +474,37 @@ document.addEventListener('DOMContentLoaded', function() {
     loadTrafficLights().then(success => {
         console.log("Traffic lights loaded:", success);
         
-        // Add event listener for the start location button
-        document.getElementById('startLocationButton').addEventListener('click', function() {
-            console.log("Location tracking button clicked");
-            consentGranted = true;
-            startLocationTracking();
-        });
+        // Add event listener for the start location button - check if it exists first
+        const startButton = document.getElementById('startLocationButton');
+        if (startButton) {
+            startButton.addEventListener('click', function() {
+                console.log("Location tracking button clicked");
+                consentGranted = true;
+                startLocationTracking();
+            });
+        }
         
-        // Add event listeners for debug buttons
-        document.getElementById('refreshTrafficLights').addEventListener('click', function() {
-            loadTrafficLights();
-        });
+        // Add event listeners for debug buttons - check if they exist first
+        const refreshButton = document.getElementById('refreshTrafficLights');
+        if (refreshButton) {
+            refreshButton.addEventListener('click', function() {
+                loadTrafficLights();
+            });
+        }
         
-        document.getElementById('findNearestTrafficLight').addEventListener('click', function() {
-            const manualLat = 1.3521;
-            const manualLon = 103.8198;
-            setManualLocation(manualLat, manualLon);
-        });
+        const findNearestButton = document.getElementById('findNearestTrafficLight');
+        if (findNearestButton) {
+            findNearestButton.addEventListener('click', function() {
+                const manualLat = 1.3521;
+                const manualLon = 103.8198;
+                setManualLocation(manualLat, manualLon);
+            });
+        }
+        
+        // Display traffic lights count for debugging
+        console.log(`Displayed ${trafficLightMarkers.length} traffic lights on map`);
+    }).catch(error => {
+        console.error("Error loading traffic lights:", error);
     });
 });
 // Function to manually set location (for testing purposes)

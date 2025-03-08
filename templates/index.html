@@ -73,6 +73,9 @@
                                 <h6>Nearest Traffic Light:</h6>
                                 <p id="traffic-light-info">Calculating...</p>
                             </div>
+                            <div id="debugInfo" class="mt-2 small text-muted">
+                                <span id="trafficLightCount"></span>
+                            </div>
                         </div>
 
                         <div id="errorDisplay" class="alert alert-danger d-none">
@@ -91,7 +94,7 @@
         // Initialize variables for debugging
         let mapInitialized = false;
         let trafficLightsLoaded = false;
-        
+
         // Debug logging
         console.log("✓ Checking if Geolocation is supported in this browser");
         if (navigator.geolocation) {
@@ -99,12 +102,12 @@
         } else {
             console.log("✗ Geolocation is NOT supported in this browser");
         }
-        
+
         // Keep privacy modal for consent but don't make it mandatory for testing
         document.addEventListener('DOMContentLoaded', function() {
             // Initialize variable to track if map is ready
             window.mapReady = false;
-            
+
             // Don't show privacy modal automatically - let app.js handle initialization
             // This allows traffic lights to load even without consent
         });
