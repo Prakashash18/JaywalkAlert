@@ -119,17 +119,17 @@ function startLocationTracking() {
     navigator.geolocation.getCurrentPosition(
         function(position) {
             console.log("Successfully got initial position:", position.coords);
-            
+
             // Successfully got position, show it on the map
             document.getElementById('locationStatus').className = 'alert alert-success';
             document.getElementById('locationStatus').textContent = 'Location tracking active';
-            
+
             // Update user marker with initial position
             updateUserMarker(position.coords.latitude, position.coords.longitude);
-            
+
             // Check jaywalking for initial position
             checkJaywalking(position.coords.latitude, position.coords.longitude);
-            
+
             // Start continuous watching with more relaxed parameters for better success
             locationWatchId = navigator.geolocation.watchPosition(
                 handlePositionUpdate,
@@ -157,7 +157,7 @@ function startLocationTracking() {
 async function handlePositionUpdate(position) {
     const userLat = position.coords.latitude;
     const userLon = position.coords.longitude;
-    
+
     // Log position information
     showDebugInfo(`Received position: ${userLat.toFixed(6)}, ${userLon.toFixed(6)} (accuracy: ${position.coords.accuracy}m)`);
 
@@ -356,7 +356,7 @@ function attemptLocationAgain() {
     document.getElementById('errorDisplay').classList.add('d-none');
     document.getElementById('locationStatus').className = 'alert alert-info';
     document.getElementById('locationStatus').textContent = 'Trying to get location again...';
-    
+
     // Force a high-accuracy request with short timeout to check if location is working
     navigator.geolocation.getCurrentPosition(
         function(position) {
@@ -429,7 +429,7 @@ function handleDecline() {
 function showDebugInfo(message) {
     const debugInfo = document.getElementById('debugInfo');
     const debugContent = document.getElementById('debugContent');
-    
+
     if (debugInfo && debugContent) {
         debugInfo.style.display = 'block';
         // Add timestamp
@@ -438,7 +438,7 @@ function showDebugInfo(message) {
         // Scroll to bottom
         debugInfo.scrollTop = debugInfo.scrollHeight;
     }
-    
+
     // Also log to console
     console.log(message);
 }
@@ -456,11 +456,29 @@ function checkGeolocationSupport() {
 
 // Initialize when page is loaded
 document.addEventListener('DOMContentLoaded', function() {
+    // Check if we're on HTTPS - geolocation often requires secure context
+    if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+        console.warn('Geolocation might not work without HTTPS. Consider using HTTPS for better functionality.');
+        document.getElementById('locationStatus').innerHTML += `
+            <div class="alert alert-warning mt-2">
+                <p><strong>Warning:</strong> Geolocation might not work without HTTPS. If you have trouble getting your location, try:</p>
+                <p>1. Using the "Test Location" button below</p>
+                <p>2. Using a different browser or device</p>
+            </div>
+        `;
+    }
+
+    var privacyModal = new bootstrap.Modal(document.getElementById('privacyModal'), {
+        backdrop: 'static',
+        keyboard: false
+    });
+    privacyModal.show();
+
     initMap();
-    
+
     // Check geolocation support
     const hasGeolocation = checkGeolocationSupport();
-    
+
     // Add a visible button to start location tracking
     const locationStatus = document.getElementById('locationStatus');
     locationStatus.innerHTML = `
@@ -478,15 +496,15 @@ document.addEventListener('DOMContentLoaded', function() {
             </div>
         </div>
     `;
-    
+
     // Make the findNearestTrafficLight button visible for manual testing
     document.getElementById('findNearestTrafficLight').classList.remove('d-none');
-    
+
     // Add event listeners for debug buttons
     document.getElementById('refreshTrafficLights').addEventListener('click', function() {
         loadTrafficLights();
     });
-    
+
     // Add event listener for the start location button
     document.getElementById('startLocationButton').addEventListener('click', function() {
         consentGranted = true; // Assume consent since they clicked the button
@@ -548,7 +566,7 @@ function setManualLocation(lat, lon) {
         // Update UI based on response
         updateDetectionStatus(data.is_jaywalking);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
-        
+
         // Log success for debugging
         console.log("Successfully checked jaywalking with manual location:", data);
     })
