@@ -1,3 +1,4 @@
+
 // Global variables
 let map;
 let userMarker;
@@ -9,19 +10,16 @@ let polyline;
 
 // Create map centered on Singapore
 function initMap() {
-    // Initialize map with Singapore center
-    map = L.map('map').setView([1.3521, 103.8198], 13); 
+    // Set initial view to Singapore
+    map = L.map('map').setView([1.3521, 103.8198], 13);
 
+    // Add OpenStreetMap tiles
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
 
-    // Load traffic lights from database and plot them on the map
-    loadTrafficLights().then(success => {
-        if (success) {
-            document.getElementById('locationStatus').innerHTML = 'Map initialized with traffic lights. Please allow location access to continue.';
-        }
-    });
+    // Set map height
+    document.getElementById('map').style.height = '500px';
 }
 
 function addLegend() {
@@ -30,7 +28,7 @@ function addLegend() {
     if (existingLegend) {
         existingLegend.remove();
     }
-
+    
     const legend = L.control({ position: 'bottomright' });
 
     legend.onAdd = function(map) {
@@ -81,7 +79,7 @@ async function loadTrafficLights() {
 
         // Add legend after loading traffic lights
         addLegend();
-
+        
         return true;
     } catch (error) {
         showError(`Failed to load traffic lights: ${error.message}`);
@@ -132,10 +130,10 @@ function startLocationTracking() {
             // Successfully got position, now start continuous tracking
             document.getElementById('locationStatus').className = 'alert alert-success';
             document.getElementById('locationStatus').textContent = 'Location tracking active';
-
+            
             // Update user marker with initial position
             updateUserMarker(position.coords.latitude, position.coords.longitude);
-
+            
             // Start continuous tracking
             locationWatchId = navigator.geolocation.watchPosition(
                 handlePositionUpdate,
@@ -150,10 +148,10 @@ function startLocationTracking() {
                 function(position) {
                     document.getElementById('locationStatus').className = 'alert alert-warning';
                     document.getElementById('locationStatus').textContent = 'Location tracking active (low accuracy mode)';
-
+                    
                     // Update user marker with initial position
                     updateUserMarker(position.coords.latitude, position.coords.longitude);
-
+                    
                     // Start continuous tracking with fallback options
                     locationWatchId = navigator.geolocation.watchPosition(
                         handlePositionUpdate,
@@ -195,11 +193,11 @@ async function handlePositionUpdate(position) {
         }
 
         const data = await response.json();
-
+        
         // Update UI based on response
         updateDetectionStatus(data.is_jaywalking);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
-
+        
     } catch (error) {
         console.error('Error checking jaywalking:', error);
         showError(`Error checking jaywalking: ${error.message}`);
@@ -221,7 +219,7 @@ function updateUserMarker(lat, lon) {
                 iconAnchor: [10, 10]
             })
         }).addTo(map);
-
+        
         // Center map on user's location
         map.setView([lat, lon], 18);
     }
@@ -233,7 +231,7 @@ function updateNearestTrafficLight(lightId, distance) {
     if (nearestTrafficLightMarker) {
         nearestTrafficLightMarker.remove();
     }
-
+    
     // Remove previous polyline if exists
     if (polyline) {
         polyline.remove();
@@ -254,7 +252,7 @@ function updateNearestTrafficLight(lightId, distance) {
                 iconAnchor: [10, 10]
             })
         }).addTo(map);
-
+        
         // Draw a line between user and nearest traffic light
         if (userMarker) {
             polyline = L.polyline([
@@ -280,7 +278,7 @@ function updateNearestTrafficLight(lightId, distance) {
 // Update jaywalking detection status
 function updateDetectionStatus(isJaywalking) {
     const statusElement = document.getElementById('jaywalking-status');
-
+    
     if (isJaywalking) {
         statusElement.className = 'alert alert-danger';
         statusElement.textContent = 'Potential jaywalking detected!';
@@ -294,7 +292,7 @@ function updateDetectionStatus(isJaywalking) {
 function handleLocationError(error) {
     let errorMessage;
     let troubleshootingTips = '';
-
+    
     switch(error.code) {
         case error.PERMISSION_DENIED:
             errorMessage = "Location permission denied.";
@@ -337,7 +335,7 @@ function handleLocationError(error) {
                 </ul>
             `;
     }
-
+    
     // Add button to manually set location (for testing/demo purposes)
     troubleshootingTips += `
         <div class="mt-3">
@@ -345,9 +343,9 @@ function handleLocationError(error) {
             <button class="btn btn-sm btn-secondary" onclick="setManualLocation(1.3521, 103.8198)">Set to Singapore Center</button>
         </div>
     `;
-
+    
     showError(errorMessage, troubleshootingTips);
-
+    
     // Update status
     document.getElementById('locationStatus').className = 'alert alert-danger';
     document.getElementById('locationStatus').textContent = errorMessage;
@@ -370,10 +368,10 @@ function showError(message, troubleshootingTips = '') {
 function handleAccept() {
     consentGranted = true;
     bootstrap.Modal.getInstance(document.getElementById('privacyModal')).hide();
-
+    
     // Initialize map
     initMap();
-
+    
     // First load traffic lights
     loadTrafficLights().then(success => {
         if (success) {
@@ -386,7 +384,7 @@ function handleAccept() {
 function handleDecline() {
     bootstrap.Modal.getInstance(document.getElementById('privacyModal')).hide();
     showError("Location tracking requires consent. Application functionality is limited.");
-
+    
     // Still initialize map but don't track location
     initMap();
     loadTrafficLights();
@@ -394,67 +392,23 @@ function handleDecline() {
 
 // Initialize when page is loaded
 document.addEventListener('DOMContentLoaded', function() {
-    initMap();
-    
-    // Add a visible button to start location tracking
-    const locationStatus = document.getElementById('locationStatus');
-    locationStatus.innerHTML = `
-        <div class="alert alert-info">
-            <p>Map initialized with traffic lights.</p>
-            <p>To find the nearest traffic light and detect jaywalking, we need your location.</p>
-            <button id="startLocationButton" class="btn btn-primary mt-2">
-                <i class="bi bi-geo-alt"></i> Enable Location Tracking
-            </button>
-        </div>
-    `;
-    
-    // Make the findNearestTrafficLight button visible for manual testing
-    document.getElementById('findNearestTrafficLight').classList.remove('d-none');
-    
-    // Add event listeners for debug buttons
-    document.getElementById('refreshTrafficLights').addEventListener('click', function() {
-        loadTrafficLights();
-    });
-    
-    // Add event listener for the start location button
-    document.getElementById('startLocationButton').addEventListener('click', function() {
-        consentGranted = true; // Assume consent since they clicked the button
-        startLocationTracking();
-    });
-
-    document.getElementById('findNearestTrafficLight').addEventListener('click', function() {
-        if (userMarker) {
-            const position = userMarker.getLatLng();
-            checkJaywalking(position.lat, position.lng);
-        } else {
-            showError("User location not available. Please enable location access first.");
-        }
-    });
+    // Privacy modal is shown by the HTML code
 });
-
 // Function to manually set location (for testing purposes)
 function setManualLocation(lat, lon) {
     if (!map) {
         initMap();
     }
-
+    
     // Update UI
     document.getElementById('locationStatus').className = 'alert alert-warning';
-    document.getElementById('locationStatus').innerHTML = `
-        <p>Using manually set location (for testing)</p>
-        <div class="mt-2">
-            <strong>Test with more locations:</strong><br>
-            <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.3521, 103.8198)">Singapore Center</button>
-            <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.3521, 103.8250)">Orchard Road</button>
-            <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.2833, 103.8333)">Sentosa</button>
-        </div>
-    `;
+    document.getElementById('locationStatus').textContent = 'Using manually set location (for testing)';
     document.getElementById('errorDisplay').classList.add('d-none');
     document.getElementById('detectionResults').classList.remove('d-none');
-
+    
     // Update map marker
     updateUserMarker(lat, lon);
-
+    
     // Call the check jaywalking function with manual coordinates
     fetch('/check_jaywalking', {
         method: 'POST',
@@ -476,35 +430,9 @@ function setManualLocation(lat, lon) {
         // Update UI based on response
         updateDetectionStatus(data.is_jaywalking);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
-        
-        // Log success for debugging
-        console.log("Successfully checked jaywalking with manual location:", data);
     })
     .catch(error => {
         console.error('Error checking jaywalking:', error);
         showError(`Error checking jaywalking: ${error.message}`);
     });
-}
-
-async function checkJaywalking(latitude, longitude) {
-    try {
-        const response = await fetch('/check_jaywalking', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ latitude, longitude }),
-        });
-
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-        }
-
-        const data = await response.json();
-        updateDetectionStatus(data.is_jaywalking);
-        updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
-    } catch (error) {
-        console.error('Error checking jaywalking:', error);
-        showError(`Error checking jaywalking: ${error.message}`);
-    }
 }

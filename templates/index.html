@@ -61,25 +61,17 @@
                         <!-- Map Container -->
                         <div id="map" class="mb-4"></div>
 
-                        <!-- Detection Results -->
                         <div id="detectionResults" class="d-none">
-                            <div id="locationStatus" class="alert alert-info">Waiting for location permission...</div>
-                            <div class="card mb-3">
-                                <div class="card-body">
-                                    <h5 class="card-title">Detection Status</h5>
-                                    <p class="card-text" id="detectionStatus">Analyzing your location...</p>
-                                    <div class="d-flex justify-content-between flex-wrap">
-                                        <button id="refreshTrafficLights" class="btn btn-outline-primary btn-sm mb-1">
-                                            <i class="bi bi-arrow-clockwise"></i> Reload Traffic Lights
-                                        </button>
-                                        <button id="findNearestTrafficLight" class="btn btn-outline-success btn-sm mb-1">
-                                            <i class="bi bi-geo-alt"></i> Find Nearest Light
-                                        </button>
-                                        <button class="btn btn-outline-secondary btn-sm mb-1" onclick="setManualLocation(1.3521, 103.8198)">
-                                            <i class="bi bi-map"></i> Test Location
-                                        </button>
-                                    </div>
+                            <div class="mb-3">
+                                <h6>Detection Status:</h6>
+                                <div id="jaywalking-status" class="alert" role="alert">
+                                    Monitoring your location...
                                 </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <h6>Nearest Traffic Light:</h6>
+                                <p id="traffic-light-info">Calculating...</p>
                             </div>
                         </div>
 
