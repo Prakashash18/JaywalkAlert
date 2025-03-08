@@ -318,7 +318,7 @@ function updateNearestTrafficLight(lightId, distance) {
         // Create new marker at same position but with different icon
         nearestTrafficLightMarker = L.marker([position.lat, position.lng], {
             icon: L.icon({
-                iconUrl: '/static/images/traffic-light.png',
+                iconUrl: './static/images/traffic-light.png',
                 iconSize: [35, 55],  // Larger size to highlight it
                 iconAnchor: [17, 55],
                 popupAnchor: [0, -55],
@@ -466,8 +466,18 @@ function handleDecline() {
     loadTrafficLights();
 }
 
+// Preload the traffic light image
+function preloadImages() {
+    const trafficLightImg = new Image();
+    trafficLightImg.src = './static/images/traffic-light.png';
+    console.log("Preloading traffic light image");
+}
+
 // Initialize when page is loaded
 document.addEventListener('DOMContentLoaded', function() {
+    // Preload images
+    preloadImages();
+    
     initMap();
 
     // Show location status message
@@ -625,7 +635,7 @@ function showNearbyTrafficLights() {
             if (distance <= radiusThreshold) {
                 const marker = L.marker([light.lat, light.lon], {
                     icon: L.icon({
-                        iconUrl: '/static/images/traffic-light.png',
+                        iconUrl: './static/images/traffic-light.png',
                         iconSize: [25, 40],
                         iconAnchor: [12, 40],
                         popupAnchor: [0, -40]
