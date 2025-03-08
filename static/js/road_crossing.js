@@ -41,7 +41,7 @@ async function loadRoadSegments(lat, lon, radius) {
         }
 
         const data = await response.json();
-
+        console.log('OSM Data:', data);
         // Process the OSM data to extract road segments
         const nodes = {};
         const ways = [];
