@@ -8,12 +8,6 @@ let privacyModal = null;
 
 // Show privacy consent modal on page load
 document.addEventListener('DOMContentLoaded', () => {
-    privacyModal = new bootstrap.Modal(document.getElementById('privacyModal'), {
-        backdrop: 'static',
-        keyboard: false
-    });
-    privacyModal.show();
-
     // Initialize map centered on Singapore
     map = L.map('map').setView([1.3521, 103.8198], 11);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -22,6 +16,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Load traffic lights
     loadTrafficLights();
+
+    // Initialize and show privacy modal
+    const modalEl = document.getElementById('privacyModal');
+    privacyModal = new bootstrap.Modal(modalEl);
+
+    // Handle modal hidden event
+    modalEl.addEventListener('hidden.bs.modal', () => {
+        if (consentGranted) {
+            startLocationTracking();
+        } else {
+            document.getElementById('locationStatus').innerHTML = 
+                'Location tracking disabled. Please refresh the page to enable location tracking.';
+            document.getElementById('locationStatus').className = 'alert alert-warning';
+        }
+    });
+
+    // Show the modal
+    privacyModal.show();
 });
 
 async function loadTrafficLights() {
@@ -57,14 +69,11 @@ async function loadTrafficLights() {
 document.getElementById('acceptConsent').addEventListener('click', () => {
     consentGranted = true;
     privacyModal.hide();
-    startLocationTracking();
 });
 
 document.getElementById('declineConsent').addEventListener('click', () => {
+    consentGranted = false;
     privacyModal.hide();
-    document.getElementById('locationStatus').innerHTML = 
-        'Location tracking disabled. Please accept privacy consent to use this application.';
-    document.getElementById('locationStatus').className = 'alert alert-warning';
 });
 
 function startLocationTracking() {
