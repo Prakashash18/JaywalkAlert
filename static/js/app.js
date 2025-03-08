@@ -17,26 +17,32 @@ document.addEventListener('DOMContentLoaded', () => {
     loadTrafficLights();
 
     // Show privacy modal
-    const modal = new bootstrap.Modal(document.getElementById('privacyModal'));
+    const modalElement = document.getElementById('privacyModal');
+    const modal = new bootstrap.Modal(modalElement);
     modal.show();
 });
 
 // Handle accept button click
 function handleAccept() {
-    const modal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
-    consentGranted = true;
-    modal.hide();
-    startLocationTracking();
+    const modalElement = document.getElementById('privacyModal');
+    const modal = bootstrap.Modal.getInstance(modalElement);
+    if (modal) {
+        modal.hide();
+        consentGranted = true;
+        startLocationTracking();
+    }
 }
 
 // Handle decline button click
 function handleDecline() {
-    const modal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
-    consentGranted = false;
-    modal.hide();
-    document.getElementById('locationStatus').innerHTML = 
-        'Location tracking disabled. Please refresh the page to enable location tracking.';
-    document.getElementById('locationStatus').className = 'alert alert-warning';
+    const modalElement = document.getElementById('privacyModal');
+    const modal = bootstrap.Modal.getInstance(modalElement);
+    if (modal) {
+        modal.hide();
+        document.getElementById('locationStatus').innerHTML = 
+            'Location tracking disabled. Please refresh the page to enable location tracking.';
+        document.getElementById('locationStatus').className = 'alert alert-warning';
+    }
 }
 
 async function loadTrafficLights() {
