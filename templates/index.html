@@ -12,7 +12,7 @@
 </head>
 <body>
     <!-- Consent Dialog -->
-    <div id="consentDialog" class="position-fixed top-50 start-50 translate-middle bg-dark p-4 rounded shadow-lg" style="z-index: 1050; max-width: 500px;">
+    <div id="consentDialog" class="position-fixed top-50 start-50 translate-middle bg-dark p-3 rounded shadow-lg" style="z-index: 1050; max-width: 500px; max-height: 90vh; overflow-y: auto;">
         <h5 class="mb-3">Privacy Notice & Consent</h5>
         <div class="alert alert-warning">
             <h6>Legal Disclaimer</h6>
@@ -32,7 +32,7 @@
             <li>Never stored permanently</li>
             <li>Never shared with third parties</li>
         </ul>
-        <div class="mt-4 text-end">
+        <div class="mt-3 d-flex justify-content-end">
             <button type="button" class="btn btn-secondary me-2" onclick="handleDecline()">Decline</button>
             <button type="button" class="btn btn-primary" onclick="handleAccept()">Accept & Continue</button>
         </div>
