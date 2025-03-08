@@ -25,9 +25,9 @@ def load_traffic_lights_to_db():
 
             for _, row in df.iterrows():
                 traffic_light = TrafficLight(
-                    id=row['id'],
-                    latitude=row['lat'],
-                    longitude=row['lon']
+                    id=int(row['id']),  # Convert to native Python int
+                    latitude=float(row['lat']),  # Convert to native Python float
+                    longitude=float(row['lon'])  # Convert to native Python float
                 )
                 db.session.add(traffic_light)
 
@@ -109,8 +109,8 @@ def create_app():
                 incident = JaywalkingIncident(
                     latitude=user_lat,
                     longitude=user_lon,
-                    traffic_light_id=nearest_light_id,
-                    distance=min_distance
+                    traffic_light_id=int(nearest_light_id),  # Ensure integer type
+                    distance=float(min_distance)  # Ensure float type
                 )
                 db.session.add(incident)
                 db.session.commit()
