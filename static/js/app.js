@@ -119,17 +119,17 @@ function startLocationTracking() {
     navigator.geolocation.getCurrentPosition(
         function(position) {
             console.log("Successfully got initial position:", position.coords);
-
+            
             // Successfully got position, show it on the map
             document.getElementById('locationStatus').className = 'alert alert-success';
             document.getElementById('locationStatus').textContent = 'Location tracking active';
-
+            
             // Update user marker with initial position
             updateUserMarker(position.coords.latitude, position.coords.longitude);
-
+            
             // Check jaywalking for initial position
             checkJaywalking(position.coords.latitude, position.coords.longitude);
-
+            
             // Start continuous watching with more relaxed parameters for better success
             locationWatchId = navigator.geolocation.watchPosition(
                 handlePositionUpdate,
@@ -155,16 +155,16 @@ function startLocationTracking() {
 
 // Handle successful position update
 async function handlePositionUpdate(position) {
+    const userLat = position.coords.latitude;
+    const userLon = position.coords.longitude;
+    
+    // Log position information
+    showDebugInfo(`Received position: ${userLat.toFixed(6)}, ${userLon.toFixed(6)} (accuracy: ${position.coords.accuracy}m)`);
+
+    // Update user marker on map
+    updateUserMarker(userLat, userLon);
+
     try {
-        const userLat = position.coords.latitude;
-        const userLon = position.coords.longitude;
-
-        // Log position information
-        showDebugInfo(`Received position: ${userLat.toFixed(6)}, ${userLon.toFixed(6)} (accuracy: ${position.coords.accuracy}m)`);
-
-        // Update user marker on map
-        updateUserMarker(userLat, userLon);
-
         // Send position to server to check for jaywalking
         showDebugInfo(`Sending position to server...`);
         const response = await fetch('/check_jaywalking', {
@@ -188,17 +188,11 @@ async function handlePositionUpdate(position) {
         // Update UI based on response
         updateDetectionStatus(data.is_jaywalking);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
+
     } catch (error) {
         console.error('Error checking jaywalking:', error);
-        showDebugInfo(`Error checking jaywalking: ${error.message || 'Unknown error'}`);
-        
-        // Show error but don't block UI
-        document.getElementById('locationStatus').innerHTML = `
-            <div class="alert alert-warning">
-                <p>Error checking jaywalking. Please try a test location:</p>
-                <button class="btn btn-primary" onclick="setManualLocation(1.3521, 103.8198)">Use Test Location</button>
-            </div>
-        `;
+        showDebugInfo(`Error checking jaywalking: ${error.message}`);
+        showError(`Error checking jaywalking: ${error.message}`);
     }
 }
 
@@ -362,7 +356,7 @@ function attemptLocationAgain() {
     document.getElementById('errorDisplay').classList.add('d-none');
     document.getElementById('locationStatus').className = 'alert alert-info';
     document.getElementById('locationStatus').textContent = 'Trying to get location again...';
-
+    
     // Force a high-accuracy request with short timeout to check if location is working
     navigator.geolocation.getCurrentPosition(
         function(position) {
@@ -435,7 +429,7 @@ function handleDecline() {
 function showDebugInfo(message) {
     const debugInfo = document.getElementById('debugInfo');
     const debugContent = document.getElementById('debugContent');
-
+    
     if (debugInfo && debugContent) {
         debugInfo.style.display = 'block';
         // Add timestamp
@@ -444,7 +438,7 @@ function showDebugInfo(message) {
         // Scroll to bottom
         debugInfo.scrollTop = debugInfo.scrollHeight;
     }
-
+    
     // Also log to console
     console.log(message);
 }
@@ -462,99 +456,53 @@ function checkGeolocationSupport() {
 
 // Initialize when page is loaded
 document.addEventListener('DOMContentLoaded', function() {
-    try {
-        // Check if we're on HTTPS - geolocation often requires secure context
-        if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-            console.warn('Geolocation might not work without HTTPS. Consider using HTTPS for better functionality.');
-        }
-
-        // Initialize the modal - delay to ensure DOM is fully loaded
-        setTimeout(() => {
-            try {
-                var privacyModal = new bootstrap.Modal(document.getElementById('privacyModal'), {
-                    backdrop: 'static',
-                    keyboard: false
-                });
-                privacyModal.show();
-            } catch (err) {
-                console.error("Error showing modal:", err);
-                // Skip modal if it fails, don't block the app
-                consentGranted = true;
-                initializeApp();
-            }
-        }, 500);
-
-        // Initialize the map
-        initMap();
-        
-        // Direct initialization to avoid blocking UI
-        initializeApp();
-    } catch (err) {
-        console.error("Error during initialization:", err);
-        // Show a recovery UI
-        document.getElementById('locationStatus').innerHTML = `
-            <div class="alert alert-danger">
-                <p>There was an error initializing the app. Please try:</p>
-                <button class="btn btn-primary" onclick="location.reload()">Reload Page</button>
-                <button class="btn btn-secondary" onclick="setManualLocation(1.3521, 103.8198)">Use Test Location</button>
-            </div>
-        `;
-    }
-});
-
-// Separate function for UI initialization to avoid blocking
-function initializeApp() {
+    initMap();
+    
     // Check geolocation support
     const hasGeolocation = checkGeolocationSupport();
-
+    
     // Add a visible button to start location tracking
     const locationStatus = document.getElementById('locationStatus');
     locationStatus.innerHTML = `
         <div class="alert alert-info">
             <p>Map initialized with traffic lights.</p>
             <p>To find the nearest traffic light and detect jaywalking, we need your location.</p>
-            <div class="mt-2 d-flex flex-wrap gap-2">
-                <button id="startLocationButton" class="btn btn-primary">
-                    <i class="bi bi-geo-alt"></i> Enable Location Tracking
-                </button>
+            <button id="startLocationButton" class="btn btn-primary mt-2">
+                <i class="bi bi-geo-alt"></i> Enable Location Tracking
+            </button>
+            ${!hasGeolocation ? '<div class="text-danger mt-2">Warning: Your browser does not support geolocation</div>' : ''}
+            <div class="mt-2">
                 <button class="btn btn-secondary" onclick="setManualLocation(1.3521, 103.8198)">
                     <i class="bi bi-map"></i> Use Test Location
                 </button>
             </div>
-            ${!hasGeolocation ? '<div class="text-danger mt-2">Warning: Your browser does not support geolocation</div>' : ''}
         </div>
     `;
+    
+    // Make the findNearestTrafficLight button visible for manual testing
+    document.getElementById('findNearestTrafficLight').classList.remove('d-none');
+    
+    // Add event listeners for debug buttons
+    document.getElementById('refreshTrafficLights').addEventListener('click', function() {
+        loadTrafficLights();
+    });
+    
+    // Add event listener for the start location button
+    document.getElementById('startLocationButton').addEventListener('click', function() {
+        consentGranted = true; // Assume consent since they clicked the button
+        showDebugInfo('User clicked location tracking button');
+        startLocationTracking();
+    });
 
-    // Make all buttons visible
-    if (document.getElementById('findNearestTrafficLight')) {
-        document.getElementById('findNearestTrafficLight').classList.remove('d-none');
-    }
-
-    // Add event listeners for buttons
-    try {
-        document.getElementById('refreshTrafficLights').addEventListener('click', function() {
-            loadTrafficLights();
-        });
-        
-        document.getElementById('startLocationButton').addEventListener('click', function() {
-            consentGranted = true;
-            showDebugInfo('User clicked location tracking button');
-            startLocationTracking();
-        });
-        
-        document.getElementById('findNearestTrafficLight').addEventListener('click', function() {
-            if (userMarker) {
-                const position = userMarker.getLatLng();
-                checkJaywalking(position.lat, position.lng);
-            } else {
-                // Just use a test location if no marker exists
-                setManualLocation(1.3521, 103.8198);
-            }
-        });
-    } catch (err) {
-        console.error("Error setting up event listeners:", err);
-    }
-}
+    document.getElementById('findNearestTrafficLight').addEventListener('click', function() {
+        if (userMarker) {
+            const position = userMarker.getLatLng();
+            checkJaywalking(position.lat, position.lng);
+        } else {
+            showError("User location not available. Please enable location access first.");
+        }
+    });
+});
 
 // Function to manually set location (for testing purposes)
 function setManualLocation(lat, lon) {
@@ -600,7 +548,7 @@ function setManualLocation(lat, lon) {
         // Update UI based on response
         updateDetectionStatus(data.is_jaywalking);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
-
+        
         // Log success for debugging
         console.log("Successfully checked jaywalking with manual location:", data);
     })
