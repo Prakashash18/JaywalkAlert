@@ -4,10 +4,14 @@ let consentGranted = false;
 let map = null;
 let userMarker = null;
 let trafficLightMarkers = [];
+let privacyModal = null;
 
 // Show privacy consent modal on page load
 document.addEventListener('DOMContentLoaded', () => {
-    const privacyModal = new bootstrap.Modal(document.getElementById('privacyModal'));
+    privacyModal = new bootstrap.Modal(document.getElementById('privacyModal'), {
+        backdrop: 'static',
+        keyboard: false
+    });
     privacyModal.show();
 
     // Initialize map centered on Singapore
@@ -52,12 +56,12 @@ async function loadTrafficLights() {
 // Handle consent buttons
 document.getElementById('acceptConsent').addEventListener('click', () => {
     consentGranted = true;
-    document.getElementById('privacyModal').classList.remove('show');
-    document.querySelector('.modal-backdrop').remove();
+    privacyModal.hide();
     startLocationTracking();
 });
 
 document.getElementById('declineConsent').addEventListener('click', () => {
+    privacyModal.hide();
     document.getElementById('locationStatus').innerHTML = 
         'Location tracking disabled. Please accept privacy consent to use this application.';
     document.getElementById('locationStatus').className = 'alert alert-warning';
