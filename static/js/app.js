@@ -47,6 +47,12 @@ function addLegend() {
 // Load traffic lights data from server
 async function loadTrafficLights() {
     try {
+        if (!map) {
+            console.error("Map not initialized yet");
+            initMap();
+        }
+        
+        console.log("Fetching traffic lights from server...");
         const response = await fetch('/get_traffic_lights');
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`);
@@ -59,9 +65,11 @@ async function loadTrafficLights() {
         trafficLightMarkers = [];
 
         // Add traffic lights to map
+        let validLights = 0;
         trafficLights.forEach(light => {
             // Make sure latitude and longitude are valid numbers
-            if (typeof light.lat === 'number' && typeof light.lon === 'number') {
+            if (typeof light.lat === 'number' && typeof light.lon === 'number' && 
+                !isNaN(light.lat) && !isNaN(light.lon)) {
                 const marker = L.marker([light.lat, light.lon], {
                     icon: L.divIcon({
                         className: 'traffic-light-marker',
@@ -74,14 +82,18 @@ async function loadTrafficLights() {
                 marker.lightId = light.id;
                 marker.bindPopup(`Traffic Light ID: ${light.id}`);
                 trafficLightMarkers.push(marker);
+                validLights++;
             }
         });
+        
+        console.log(`Successfully displayed ${validLights} traffic lights on map`);
 
         // Add legend after loading traffic lights
         addLegend();
         
         return true;
     } catch (error) {
+        console.error('Error loading traffic lights:', error);
         showError(`Failed to load traffic lights: ${error.message}`);
         return false;
     }
@@ -392,7 +404,41 @@ function handleDecline() {
 
 // Initialize when page is loaded
 document.addEventListener('DOMContentLoaded', function() {
-    // Privacy modal is shown by the HTML code
+    initMap();
+    
+    // Show location status message
+    document.getElementById('locationStatus').innerHTML = `
+        <div class="alert alert-info">
+            <p>Map initialized with traffic lights.</p>
+            <p>To find the nearest traffic light and detect jaywalking, we need your location.</p>
+            <button id="startLocationButton" class="btn btn-primary mt-2">
+                <i class="bi bi-geo-alt"></i> Enable Location Tracking
+            </button>
+        </div>
+    `;
+    
+    // Load traffic lights immediately
+    loadTrafficLights().then(success => {
+        console.log("Traffic lights loaded:", success);
+        
+        // Add event listener for the start location button
+        document.getElementById('startLocationButton').addEventListener('click', function() {
+            console.log("Location tracking button clicked");
+            consentGranted = true;
+            startLocationTracking();
+        });
+        
+        // Add event listeners for debug buttons
+        document.getElementById('refreshTrafficLights').addEventListener('click', function() {
+            loadTrafficLights();
+        });
+        
+        document.getElementById('findNearestTrafficLight').addEventListener('click', function() {
+            const manualLat = 1.3521;
+            const manualLon = 103.8198;
+            setManualLocation(manualLat, manualLon);
+        });
+    });
 });
 // Function to manually set location (for testing purposes)
 function setManualLocation(lat, lon) {
@@ -400,14 +446,35 @@ function setManualLocation(lat, lon) {
         initMap();
     }
     
+    // Ensure traffic lights are loaded
+    if (trafficLightMarkers.length === 0) {
+        loadTrafficLights().then(() => {
+            continueWithManualLocation(lat, lon);
+        });
+    } else {
+        continueWithManualLocation(lat, lon);
+    }
+}
+
+// Continue with manual location testing after ensuring traffic lights are loaded
+function continueWithManualLocation(lat, lon) {
     // Update UI
     document.getElementById('locationStatus').className = 'alert alert-warning';
-    document.getElementById('locationStatus').textContent = 'Using manually set location (for testing)';
+    document.getElementById('locationStatus').innerHTML = `
+        <p>Using manually set location (for testing)</p>
+        <div class="mt-2">
+            <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.3521, 103.8198)">Singapore Center</button>
+            <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.3521, 103.8250)">Orchard Road</button>
+            <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.2833, 103.8333)">Sentosa</button>
+        </div>
+    `;
     document.getElementById('errorDisplay').classList.add('d-none');
     document.getElementById('detectionResults').classList.remove('d-none');
     
     // Update map marker
     updateUserMarker(lat, lon);
+    
+    console.log(`Testing with manual location: ${lat}, ${lon}`);
     
     // Call the check jaywalking function with manual coordinates
     fetch('/check_jaywalking', {
@@ -430,6 +497,9 @@ function setManualLocation(lat, lon) {
         // Update UI based on response
         updateDetectionStatus(data.is_jaywalking);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
+        
+        // Log success for debugging
+        console.log("Successfully checked jaywalking with manual location:", data);
     })
     .catch(error => {
         console.error('Error checking jaywalking:', error);

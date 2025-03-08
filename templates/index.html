@@ -88,13 +88,25 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
     <script src="/static/js/app.js"></script>
     <script>
-        // Show privacy modal when page loads
+        // Initialize variables for debugging
+        let mapInitialized = false;
+        let trafficLightsLoaded = false;
+        
+        // Debug logging
+        console.log("✓ Checking if Geolocation is supported in this browser");
+        if (navigator.geolocation) {
+            console.log("✓ Geolocation is supported in this browser");
+        } else {
+            console.log("✗ Geolocation is NOT supported in this browser");
+        }
+        
+        // Keep privacy modal for consent but don't make it mandatory for testing
         document.addEventListener('DOMContentLoaded', function() {
-            var privacyModal = new bootstrap.Modal(document.getElementById('privacyModal'), {
-                backdrop: 'static',
-                keyboard: false
-            });
-            privacyModal.show();
+            // Initialize variable to track if map is ready
+            window.mapReady = false;
+            
+            // Don't show privacy modal automatically - let app.js handle initialization
+            // This allows traffic lights to load even without consent
         });
     </script>
 </body>
