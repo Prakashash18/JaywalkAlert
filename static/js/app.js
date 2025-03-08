@@ -3,7 +3,9 @@ let watchId = null;
 let map = null;
 let userMarker = null;
 let trafficLightMarkers = [];
-let consentGranted = false;
+
+// Make sure consentGranted is defined globally
+window.consentGranted = window.consentGranted || false;
 
 // Initialize map and show consent modal when page loads
 document.addEventListener('DOMContentLoaded', () => {
@@ -28,7 +30,7 @@ function handleAccept() {
     const modal = bootstrap.Modal.getInstance(modalElement);
     if (modal) {
         modal.hide();
-        consentGranted = true;
+        window.consentGranted = true;
         startLocationTracking();
     }
 }
@@ -43,11 +45,6 @@ function handleDecline() {
             'Location tracking disabled. Please refresh the page to enable location tracking.';
         document.getElementById('locationStatus').className = 'alert alert-warning';
     }
-}
-
-// Make sure consentGranted is defined if not already in the file
-if (typeof consentGranted === 'undefined') {
-    let consentGranted = false;
 }
 
 async function loadTrafficLights() {
@@ -80,7 +77,7 @@ async function loadTrafficLights() {
 }
 
 function startLocationTracking() {
-    if (!consentGranted) {
+    if (!window.consentGranted) {
         return;
     }
 

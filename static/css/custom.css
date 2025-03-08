@@ -46,3 +46,43 @@
 .leaflet-bottom {
     z-index: 1000;
 }
+/* Ensure modal is visible and interactive */
+.modal {
+    display: none;
+}
+
+.modal.show {
+    display: block;
+}
+
+.modal-backdrop {
+    opacity: 0.5;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1040;
+    background-color: #000;
+}
+
+.modal-dialog {
+    z-index: 1050;
+    position: relative;
+    margin: 1.75rem auto;
+}
+
+.modal-content {
+    position: relative;
+    background-color: #343a40;
+    border: 1px solid rgba(0,0,0,.2);
+    border-radius: 0.3rem;
+    outline: 0;
+}
+
+/* Make sure buttons are clickable */
+.modal-footer .btn {
+    position: relative;
+    z-index: 2000;
+    cursor: pointer;
+}

@@ -96,14 +96,20 @@
             });
             privacyModal.show();
         });
-
-        let consentGranted = false;
         
         function handleAccept() {
-            consentGranted = true;
+            window.consentGranted = true;
             var privacyModal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
             privacyModal.hide();
             startLocationTracking();
+        }
+
+        function handleDecline() {
+            var privacyModal = bootstrap.Modal.getInstance(document.getElementById('privacyModal'));
+            privacyModal.hide();
+            document.getElementById('locationStatus').innerHTML = 
+                'Location tracking disabled. Please refresh the page to enable location tracking.';
+            document.getElementById('locationStatus').className = 'alert alert-warning';
         }
     </script>
 </body>
