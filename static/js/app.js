@@ -395,10 +395,31 @@ function handleDecline() {
 // Initialize when page is loaded
 document.addEventListener('DOMContentLoaded', function() {
     initMap();
-
+    
+    // Add a visible button to start location tracking
+    const locationStatus = document.getElementById('locationStatus');
+    locationStatus.innerHTML = `
+        <div class="alert alert-info">
+            <p>Map initialized with traffic lights.</p>
+            <p>To find the nearest traffic light and detect jaywalking, we need your location.</p>
+            <button id="startLocationButton" class="btn btn-primary mt-2">
+                <i class="bi bi-geo-alt"></i> Enable Location Tracking
+            </button>
+        </div>
+    `;
+    
+    // Make the findNearestTrafficLight button visible for manual testing
+    document.getElementById('findNearestTrafficLight').classList.remove('d-none');
+    
     // Add event listeners for debug buttons
     document.getElementById('refreshTrafficLights').addEventListener('click', function() {
         loadTrafficLights();
+    });
+    
+    // Add event listener for the start location button
+    document.getElementById('startLocationButton').addEventListener('click', function() {
+        consentGranted = true; // Assume consent since they clicked the button
+        startLocationTracking();
     });
 
     document.getElementById('findNearestTrafficLight').addEventListener('click', function() {
@@ -419,7 +440,15 @@ function setManualLocation(lat, lon) {
 
     // Update UI
     document.getElementById('locationStatus').className = 'alert alert-warning';
-    document.getElementById('locationStatus').textContent = 'Using manually set location (for testing)';
+    document.getElementById('locationStatus').innerHTML = `
+        <p>Using manually set location (for testing)</p>
+        <div class="mt-2">
+            <strong>Test with more locations:</strong><br>
+            <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.3521, 103.8198)">Singapore Center</button>
+            <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.3521, 103.8250)">Orchard Road</button>
+            <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.2833, 103.8333)">Sentosa</button>
+        </div>
+    `;
     document.getElementById('errorDisplay').classList.add('d-none');
     document.getElementById('detectionResults').classList.remove('d-none');
 
@@ -447,6 +476,9 @@ function setManualLocation(lat, lon) {
         // Update UI based on response
         updateDetectionStatus(data.is_jaywalking);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
+        
+        // Log success for debugging
+        console.log("Successfully checked jaywalking with manual location:", data);
     })
     .catch(error => {
         console.error('Error checking jaywalking:', error);
