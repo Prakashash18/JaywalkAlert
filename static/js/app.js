@@ -36,7 +36,8 @@ function addLegend() {
         div.innerHTML = `
             <div style="margin-bottom: 5px;"><img src="/static/images/traffic-light.png" style="height: 20px;"> Traffic Light</div>
             <div style="margin-bottom: 5px;"><i class="bi bi-person-fill text-primary" style="font-size: 16px;"></i> Your Location</div>
-            <div><i class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 16px;"></i> Nearest Traffic Light</div>
+            <div style="margin-bottom: 5px;"><i class="bi bi-exclamation-triangle-fill text-danger" style="font-size: 16px;"></i> Nearest Traffic Light</div>
+            <div><span style="display: inline-block; width: 16px; height: 3px; background-color: blue; vertical-align: middle;"></span> 200m Radius</div>
         `;
         return div;
     };
@@ -77,67 +78,32 @@ async function loadTrafficLights() {
         trafficLightMarkers.forEach(marker => marker.remove());
         trafficLightMarkers = [];
 
-        // Add traffic lights to map
+        // Add traffic lights to map - initially don't show any
         let validLights = 0;
         let invalidLights = 0;
         
-        // Use a more efficient approach with fewer markers for better performance
-        // Group markers by grid cells to avoid too many individual markers
-        const gridSize = 0.002; // About 200m grid size for improved performance with all lights
-        const gridCells = {};
+        // Store all traffic lights in memory but don't add them to map yet
+        let allValidTrafficLights = [];
         
         trafficLights.forEach(light => {
             // Make sure latitude and longitude are valid numbers
             if (typeof light.lat === 'number' && typeof light.lon === 'number' && 
                 !isNaN(light.lat) && !isNaN(light.lon)) {
                 
-                // Create a grid cell key
-                const cellX = Math.floor(light.lat / gridSize);
-                const cellY = Math.floor(light.lon / gridSize);
-                const cellKey = `${cellX}_${cellY}`;
-                
-                // Always use clustering since we're loading all 11,122 traffic lights
-                if (true) {
-                    if (!gridCells[cellKey]) {
-                        // First light in this cell, create a marker
-                        const marker = L.marker([light.lat, light.lon], {
-                            icon: L.icon({
-                                iconUrl: '/static/images/traffic-light.png',
-                                iconSize: [25, 40],
-                                iconAnchor: [12, 40],
-                                popupAnchor: [0, -40]
-                            })
-                        }).addTo(map);
-                        
-                        marker.lightId = light.id;
-                        marker.bindPopup(`Traffic Light ID: ${light.id}`);
-                        trafficLightMarkers.push(marker);
-                        gridCells[cellKey] = [light.id];
-                    } else {
-                        // Already have a marker in this cell, just record the ID
-                        gridCells[cellKey].push(light.id);
-                    }
-                } else {
-                    // For smaller datasets, show all markers
-                    const marker = L.marker([light.lat, light.lon], {
-                        icon: L.icon({
-                            iconUrl: '/static/images/traffic-light.png',
-                            iconSize: [25, 40],
-                            iconAnchor: [12, 40],
-                            popupAnchor: [0, -40]
-                        })
-                    }).addTo(map);
-                    
-                    marker.lightId = light.id;
-                    marker.bindPopup(`Traffic Light ID: ${light.id}`);
-                    trafficLightMarkers.push(marker);
-                }
-                
+                allValidTrafficLights.push(light);
                 validLights++;
             } else {
                 invalidLights++;
             }
         });
+        
+        // Store the valid lights for later use when user location is available
+        window.allTrafficLights = allValidTrafficLights;
+        
+        // If we already have user location, show nearby traffic lights
+        if (userMarker) {
+            showNearbyTrafficLights();
+        }
         
         console.log(`Successfully displayed ${trafficLightMarkers.length} traffic light markers (representing ${validLights} lights)`);
         if (invalidLights > 0) {
@@ -301,6 +267,9 @@ function updateUserMarker(lat, lon) {
         // Center map on user's location
         map.setView([lat, lon], 18);
     }
+    
+    // Show nearby traffic lights based on new position
+    showNearbyTrafficLights();
 }
 
 // Update the nearest traffic light marker and info
@@ -589,4 +558,91 @@ function continueWithManualLocation(lat, lon) {
         console.error('Error checking jaywalking:', error);
         showError(`Error checking jaywalking: ${error.message}`);
     });
+}
+
+
+// Function to show traffic lights within 200m radius of user
+function showNearbyTrafficLights() {
+    // Make sure we have user location and traffic lights data
+    if (!userMarker || !window.allTrafficLights) {
+        return;
+    }
+    
+    // Get user position
+    const userPos = userMarker.getLatLng();
+    
+    // Clear any existing traffic light markers
+    trafficLightMarkers.forEach(marker => marker.remove());
+    trafficLightMarkers = [];
+    
+    // Distance threshold in meters (200m)
+    const radiusThreshold = 200;
+    
+    // Approximate conversion: 1 degree of latitude = ~111,139 meters
+    // Calculate a rough lat/lon bound for quick initial filtering
+    const approxDegreeDelta = radiusThreshold / 111139;
+    
+    let nearbyLightsCount = 0;
+    
+    // Loop through all traffic lights
+    window.allTrafficLights.forEach(light => {
+        // Quick filter by approximate bounds (much faster than precise calculation)
+        if (Math.abs(light.lat - userPos.lat) <= approxDegreeDelta && 
+            Math.abs(light.lon - userPos.lng) <= approxDegreeDelta) {
+            
+            // More precise distance calculation using Haversine formula
+            const distance = calculateDistance(
+                userPos.lat, userPos.lng, 
+                light.lat, light.lon
+            );
+            
+            // If within threshold, add marker
+            if (distance <= radiusThreshold) {
+                const marker = L.marker([light.lat, light.lon], {
+                    icon: L.icon({
+                        iconUrl: '/static/images/traffic-light.png',
+                        iconSize: [25, 40],
+                        iconAnchor: [12, 40],
+                        popupAnchor: [0, -40]
+                    })
+                }).addTo(map);
+                
+                marker.lightId = light.id;
+                marker.bindPopup(`Traffic Light ID: ${light.id}<br>Distance: ${distance.toFixed(2)}m`);
+                trafficLightMarkers.push(marker);
+                nearbyLightsCount++;
+            }
+        }
+    });
+    
+    console.log(`Showing ${nearbyLightsCount} traffic lights within ${radiusThreshold}m of user`);
+    
+    // Add a circle to show the 200m radius
+    if (window.radiusCircle) {
+        window.radiusCircle.remove();
+    }
+    
+    window.radiusCircle = L.circle([userPos.lat, userPos.lng], {
+        radius: radiusThreshold,
+        color: 'blue',
+        fillColor: '#3388ff',
+        fillOpacity: 0.1,
+        weight: 2
+    }).addTo(map);
+}
+
+// Calculate distance between two points using Haversine formula
+function calculateDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371000; // Earth's radius in meters
+    const φ1 = lat1 * Math.PI / 180;
+    const φ2 = lat2 * Math.PI / 180;
+    const Δφ = (lat2 - lat1) * Math.PI / 180;
+    const Δλ = (lon2 - lon1) * Math.PI / 180;
+
+    const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+              Math.cos(φ1) * Math.cos(φ2) *
+              Math.sin(Δλ/2) * Math.sin(Δλ/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    
+    return R * c; // Distance in meters
 }

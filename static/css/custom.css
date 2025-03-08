@@ -1,4 +1,3 @@
-
 /* Styling for map container */
 #map {
     width: 100%;
@@ -239,4 +238,31 @@
 .alert {
     border-radius: 8px;
     border-width: 2px;
+}
+
+.nearest-traffic-light {
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0% {
+        filter: drop-shadow(0 0 0px red);
+    }
+    50% {
+        filter: drop-shadow(0 0 10px red);
+    }
+    100% {
+        filter: drop-shadow(0 0 0px red);
+    }
+}
+
+.user-radius-circle {
+    stroke-dasharray: 10, 10;
+    animation: dash 5s linear infinite;
+}
+
+@keyframes dash {
+    to {
+        stroke-dashoffset: -100;
+    }
 }
