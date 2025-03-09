@@ -82,6 +82,40 @@
                                 <h6>Nearest Traffic Light:</h6>
                                 <p id="traffic-light-info">Calculating...</p>
                             </div>
+
+<!-- Loading HUD -->
+<div id="loadingHud" class="loading-hud d-none">
+    <div class="loading-spinner"></div>
+    <div id="loadingMessage">Loading...</div>
+</div>
+
+<!-- Jaywalking Detection Steps Panel -->
+<div class="card mt-3">
+    <div class="card-header">
+        <h6 class="mb-0">Detection Steps</h6>
+    </div>
+    <div class="card-body">
+        <ul class="list-group">
+            <li id="step1" class="list-group-item d-flex justify-content-between align-items-center">
+                1. Enable Location
+                <span class="badge bg-secondary step-inactive">Inactive</span>
+            </li>
+            <li id="step2" class="list-group-item d-flex justify-content-between align-items-center">
+                2. Load Traffic Lights
+                <span class="badge bg-secondary step-inactive">Inactive</span>
+            </li>
+            <li id="step3" class="list-group-item d-flex justify-content-between align-items-center">
+                3. Load Road Segments
+                <span class="badge bg-secondary step-inactive">Inactive</span>
+            </li>
+            <li id="step4" class="list-group-item d-flex justify-content-between align-items-center">
+                4. Enable Road Detection
+                <span class="badge bg-secondary step-inactive">Inactive</span>
+            </li>
+        </ul>
+    </div>
+</div>
+
                             <div id="debugInfo" class="mt-2 small text-muted">
                                 <span id="trafficLightCount"></span>
                             </div>

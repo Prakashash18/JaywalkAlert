@@ -51,6 +51,55 @@ function addLegend() {
     legend.addTo(map);
 }
 
+// Show loading HUD with message
+function showLoading(message) {
+    const loadingHud = document.getElementById('loadingHud');
+    const loadingMessage = document.getElementById('loadingMessage');
+    
+    if (loadingHud && loadingMessage) {
+        loadingMessage.textContent = message || 'Loading...';
+        loadingHud.classList.remove('d-none');
+    }
+}
+
+// Hide loading HUD
+function hideLoading() {
+    const loadingHud = document.getElementById('loadingHud');
+    if (loadingHud) {
+        loadingHud.classList.add('d-none');
+    }
+}
+
+// Update step indicator
+function updateStepStatus(stepNumber, status) {
+    const step = document.getElementById(`step${stepNumber}`);
+    if (!step) return;
+    
+    const badge = step.querySelector('.badge');
+    if (!badge) return;
+    
+    // Reset classes
+    badge.className = 'badge';
+    
+    switch(status) {
+        case 'active':
+            badge.classList.add('bg-primary');
+            badge.textContent = 'Active';
+            break;
+        case 'complete':
+            badge.classList.add('bg-success');
+            badge.textContent = 'Complete';
+            break;
+        case 'pending':
+            badge.classList.add('bg-warning');
+            badge.textContent = 'Pending';
+            break;
+        default:
+            badge.classList.add('bg-secondary', 'step-inactive');
+            badge.textContent = 'Inactive';
+    }
+}
+
 // Load traffic lights data from server
 async function loadTrafficLights() {
     try {
@@ -59,6 +108,12 @@ async function loadTrafficLights() {
             initMap();
         }
 
+        // Update step indicator
+        updateStepStatus(2, 'active');
+        
+        // Show loading indicator
+        showLoading('Fetching traffic lights from server...');
+        
         console.log("Fetching traffic lights from server...");
         const response = await fetch('/get_traffic_lights');
         if (!response.ok) {
@@ -77,6 +132,7 @@ async function loadTrafficLights() {
             throw new Error('Invalid response format: expected an array of traffic lights');
         }
 
+        showLoading(`Processing ${data.length} traffic lights...`);
         console.log(`Loaded ${data.length} traffic lights from server`);
         const trafficLights = data;
 
@@ -129,10 +185,26 @@ async function loadTrafficLights() {
             );
         }
 
+        // Update step indicator
+        updateStepStatus(2, 'complete');
+        
+        // Hide loading indicator
+        hideLoading();
+        
+        // Show success message
+        showMessage(`Successfully loaded ${validLights} traffic lights`, 'success');
+        
         return true;
     } catch (error) {
         console.error('Error loading traffic lights:', error);
         showError(`Failed to load traffic lights: ${error.message}`);
+        
+        // Update step indicator
+        updateStepStatus(2, 'inactive');
+        
+        // Hide loading indicator
+        hideLoading();
+        
         return false;
     }
 }
@@ -149,6 +221,12 @@ function startLocationTracking() {
         showError("Geolocation is not supported by your browser");
         return;
     }
+
+    // Update step indicator
+    updateStepStatus(1, 'active');
+    
+    // Show loading indicator
+    showLoading('Acquiring your location...');
 
     // Update UI to show tracking is starting
     document.getElementById('locationStatus').className = 'alert alert-info';
@@ -190,9 +268,23 @@ function startLocationTracking() {
                 handleLocationError,
                 highAccuracyOptions
             );
+            
+            // Update step status
+            updateStepStatus(1, 'complete');
+            
+            // Hide loading indicator
+            hideLoading();
+            
+            // Show success message
+            showMessage('Location tracking activated successfully', 'success');
+            
+            // Highlight the "Load Roads" button as the next step
+            updateStepStatus(3, 'pending');
         },
         function(error) {
             console.log("High accuracy position failed, trying fallback", error);
+            showLoading('High accuracy failed. Trying with lower accuracy...');
+            
             // Try again with less demanding options
             navigator.geolocation.getCurrentPosition(
                 function(position) {
@@ -208,8 +300,25 @@ function startLocationTracking() {
                         handleLocationError,
                         fallbackOptions
                     );
+                    
+                    // Update step status
+                    updateStepStatus(1, 'complete');
+                    
+                    // Hide loading indicator
+                    hideLoading();
+                    
+                    // Show success message with warning about accuracy
+                    showMessage('Location tracking activated with lower accuracy', 'warning');
+                    
+                    // Highlight the "Load Roads" button as the next step
+                    updateStepStatus(3, 'pending');
                 },
-                handleLocationError,
+                function(error) {
+                    // Both high and low accuracy failed
+                    updateStepStatus(1, 'inactive');
+                    hideLoading();
+                    handleLocationError(error);
+                },
                 fallbackOptions
             );
         },
@@ -970,10 +1079,19 @@ function updatePosition(position) {
 // Load road segments from OpenStreetMap via the function in road_crossing.js
 async function fetchRoadSegments(latitude, longitude, radius) {
     try {
+        // Update step indicator
+        updateStepStatus(3, 'active');
+        
+        // Show loading message
+        showLoading(`Loading road segments within ${radius}m of your location...`);
+        
         showMessage('Loading road segments...', 'info');
         
         // Use the loadRoadSegments function from road_crossing.js
         const segments = await window.loadRoadSegments(latitude, longitude, radius);
+        
+        // Update loading message
+        showLoading(`Processing ${segments ? segments.length : 0} road segments...`);
         
         // If the function returns segments directly
         if (segments && segments.length > 0) {
@@ -987,10 +1105,26 @@ async function fetchRoadSegments(latitude, longitude, radius) {
             showMessage(`Loaded ${roadSegments.length} road segments`, 'success');
         }
 
+        // Update step indicator
+        updateStepStatus(3, 'complete');
+        
+        // Update next step as pending
+        updateStepStatus(4, 'pending');
+        
+        // Hide loading indicator
+        hideLoading();
+        
         return segments;
     } catch (error) {
         console.error("Error loading road segments:", error);
         showError(`Error loading road segments: ${error.message}`);
+        
+        // Update step indicator to show failure
+        updateStepStatus(3, 'inactive');
+        
+        // Hide loading indicator
+        hideLoading();
+        
         return [];
     }
 }
@@ -1111,6 +1245,13 @@ function toggleRoadDetection() {
     if (roadDetectionActive) {
         // Enable road crossing detection
         console.log("Enabling road crossing detection");
+        
+        // Show loading while initializing
+        showLoading('Initializing road crossing detection...');
+        
+        // Update step indicator
+        updateStepStatus(4, 'active');
+        
         if (crossingStatus) {
             crossingStatus.classList.remove('d-none');
             const statusText = document.getElementById('crossingStatusText');
@@ -1125,6 +1266,7 @@ function toggleRoadDetection() {
         
         if (toggleBtn) {
             toggleBtn.classList.replace('btn-outline-secondary', 'btn-secondary');
+            toggleBtn.classList.add('btn-active');
         } else {
             console.warn("Toggle button element not found in the DOM");
         }
@@ -1136,21 +1278,50 @@ function toggleRoadDetection() {
             // Reset lastRoadCheckPosition to force immediate check
             lastRoadCheckPosition = null;
             
-            // Load road segments
-            loadRoadsNearUser();
+            // Check if road segments are already loaded
+            if (!roadSegments || roadSegments.length === 0) {
+                // If no road segments, prompt to load them first
+                showMessage('Please load roads first before enabling detection', 'warning');
+                updateStepStatus(3, 'pending');
+                updateStepStatus(4, 'inactive');
+                hideLoading();
+                roadDetectionActive = false;
+                
+                if (toggleBtn) {
+                    toggleBtn.classList.replace('btn-secondary', 'btn-outline-secondary');
+                    toggleBtn.classList.remove('btn-active');
+                }
+                
+                return;
+            }
             
             // If we have a previous position, we can start checking immediately
             if (previousPosition) {
                 console.log("Previous position available - can start crossing detection");
+                showMessage('Road crossing detection is now active - Jaywalking will be detected', 'success');
             } else {
                 console.log("No previous position yet - will start crossing detection on next position update");
+                showMessage('Road crossing detection activated - waiting for movement', 'info');
             }
+            
+            // Update step indicator to show all steps are complete
+            updateStepStatus(4, 'complete');
         } else {
             console.warn("User location not available, can't load road segments");
-            showMessage('Enable location tracking to detect road crossings', 'warning');
+            showMessage('Enable location tracking first to detect road crossings', 'warning');
+            
+            // Reset the toggle since we can't use it yet
+            roadDetectionActive = false;
+            updateStepStatus(1, 'pending');
+            updateStepStatus(4, 'inactive');
+            
+            if (toggleBtn) {
+                toggleBtn.classList.replace('btn-secondary', 'btn-outline-secondary');
+                toggleBtn.classList.remove('btn-active');
+            }
         }
-
-        showMessage('Road crossing detection activated', 'info');
+        
+        hideLoading();
     } else {
         // Disable road crossing detection
         console.log("Disabling road crossing detection");
@@ -1160,6 +1331,7 @@ function toggleRoadDetection() {
         
         if (toggleBtn) {
             toggleBtn.classList.replace('btn-secondary', 'btn-outline-secondary');
+            toggleBtn.classList.remove('btn-active');
         }
 
         // Clear road segments from map
@@ -1169,6 +1341,9 @@ function toggleRoadDetection() {
             window.roadLayers = [];
         }
 
+        // Update step indicator
+        updateStepStatus(4, 'inactive');
+        
         showMessage('Road crossing detection deactivated', 'info');
     }
     console.log(`=== ROAD DETECTION TOGGLE COMPLETE ===`);
@@ -1222,7 +1397,14 @@ async function checkJaywalking(latitude, longitude) {
 function loadRoadsNearUser() {
     if (!userMarker) {
         showMessage('Please enable location tracking first', 'warning');
+        updateStepStatus(1, 'pending');
         return;
+    }
+    
+    // Highlight button while active
+    const loadRoadsBtn = document.getElementById('loadRoadsBtn');
+    if (loadRoadsBtn) {
+        loadRoadsBtn.classList.add('btn-active');
     }
     
     const position = userMarker.getLatLng();
@@ -1236,14 +1418,27 @@ function loadRoadsNearUser() {
     
     // Make sure we have traffic light data first
     if (!window.allTrafficLights || window.allTrafficLights.length === 0) {
-        showMessage('Loading traffic lights first...', 'info');
+        showLoading('Loading traffic lights first...');
+        updateStepStatus(2, 'pending');
+        
         loadTrafficLights().then(() => {
             // Once traffic lights are loaded, proceed with road segments
             fetchRoadSegmentsWithTrafficLights(position.lat, position.lng);
+        }).finally(() => {
+            // Remove highlight from button when complete
+            if (loadRoadsBtn) {
+                loadRoadsBtn.classList.remove('btn-active');
+            }
         });
     } else {
         // Traffic lights already loaded, proceed with road segments
-        fetchRoadSegmentsWithTrafficLights(position.lat, position.lng);
+        fetchRoadSegmentsWithTrafficLights(position.lat, position.lng)
+        .finally(() => {
+            // Remove highlight from button when complete
+            if (loadRoadsBtn) {
+                loadRoadsBtn.classList.remove('btn-active');
+            }
+        });
     }
 }
 

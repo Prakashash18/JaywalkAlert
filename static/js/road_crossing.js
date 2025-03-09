@@ -19,6 +19,11 @@ async function loadRoadSegments(lat, lon, radius) {
     try {
         console.log(`Loading road segments within ${radius}m of (${lat}, ${lon})`);
 
+        // If we have access to the loading indicator, update it
+        if (typeof window.showLoading === 'function') {
+            window.showLoading(`Connecting to OpenStreetMap for road data within ${radius}m...`);
+        }
+
         // Overpass API query to get roads within radius
         const query = `
             [out:json];
@@ -49,6 +54,12 @@ async function loadRoadSegments(lat, lon, radius) {
 
         const data = await response.json();
         console.log('OSM Data received:', data);
+        
+        // Update loading message if we have access to the function
+        if (typeof window.showLoading === 'function') {
+            window.showLoading(`Processing ${data.elements.length} OpenStreetMap elements...`);
+        }
+        
         // Process the OSM data to extract road segments
         const nodes = {};
         const ways = [];
@@ -64,6 +75,11 @@ async function loadRoadSegments(lat, lon, radius) {
                 ways.push(element);
             }
         });
+
+        // Update loading again
+        if (typeof window.showLoading === 'function') {
+            window.showLoading(`Creating road segments from ${ways.length} roads...`);
+        }
 
         // Convert ways to line segments
         const segments = [];
