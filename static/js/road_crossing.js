@@ -193,21 +193,69 @@ let crossingPoints = [];
 
 // Check if user has crossed a road
 function checkRoadCrossing(prevPosition, currentPosition) {
-    if (!prevPosition || !currentPosition) return false;
+    if (!prevPosition || !currentPosition) return { crossed: false };
+    
+    console.log("Checking road crossing between:", 
+                `(${prevPosition.lat.toFixed(6)}, ${prevPosition.lng.toFixed(6)})`,
+                `and (${currentPosition.lat.toFixed(6)}, ${currentPosition.lng.toFixed(6)})`);
     
     // Convert positions to arrays
     const startPoint = [prevPosition.lat, prevPosition.lng];
     const endPoint = [currentPosition.lat, currentPosition.lng];
     
-    // Check each road segment for intersection
+    // First check if we have traffic light data
+    if (!window.allTrafficLights || window.allTrafficLights.length === 0) {
+        console.warn("No traffic light data available for jaywalking detection");
+        return { crossed: false };
+    }
+    
+    // Get roads with traffic lights nearby
+    const roadsWithTrafficLights = new Set();
+    
+    // Pre-filter roads with traffic lights
     for (const segment of roadSegments) {
+        // Skip small residential roads unless explicitly looking for them
+        if (segment.roadType === 'residential' || segment.roadType === 'service') {
+            continue;
+        }
+        
+        // Check if any traffic light is near this road segment
+        let hasNearbyTrafficLight = false;
+        for (const light of window.allTrafficLights) {
+            // Check distance from traffic light to road segment
+            const distanceToSegment = distanceToLineSegment(
+                light.lat, light.lon,
+                segment.coordinates[0][0], segment.coordinates[0][1],
+                segment.coordinates[1][0], segment.coordinates[1][1]
+            );
+            
+            if (distanceToSegment <= 30) { // 30 meters threshold
+                hasNearbyTrafficLight = true;
+                roadsWithTrafficLights.add(segment.id);
+                break;
+            }
+        }
+    }
+    
+    console.log(`Found ${roadsWithTrafficLights.size} roads with nearby traffic lights`);
+    
+    // Check for intersection with roads that have traffic lights
+    for (const segment of roadSegments) {
+        // Skip if this road doesn't have traffic lights nearby
+        if (!roadsWithTrafficLights.has(segment.id)) {
+            continue;
+        }
+        
+        // Check for intersection
         if (lineSegmentsIntersect(
             startPoint[0], startPoint[1],
             endPoint[0], endPoint[1],
             segment.coordinates[0][0], segment.coordinates[0][1],
             segment.coordinates[1][0], segment.coordinates[1][1]
         )) {
-            // We have an intersection! Check if there's a traffic light nearby
+            console.log(`Detected intersection with road: ${segment.roadName}`);
+            
+            // Calculate the exact crossing point
             const crossingPoint = findIntersectionPoint(
                 startPoint[0], startPoint[1],
                 endPoint[0], endPoint[1],
@@ -215,8 +263,10 @@ function checkRoadCrossing(prevPosition, currentPosition) {
                 segment.coordinates[1][0], segment.coordinates[1][1]
             );
             
-            // Store crossing point for visualization
+            // Store and visualize crossing point
             if (crossingPoint) {
+                console.log(`Crossing point: (${crossingPoint[0].toFixed(6)}, ${crossingPoint[1].toFixed(6)})`);
+                
                 crossingPoints.push({
                     point: crossingPoint,
                     timestamp: new Date(),
@@ -231,7 +281,7 @@ function checkRoadCrossing(prevPosition, currentPosition) {
                 const usedTrafficLight = checkIfTrafficLightUsed(crossingPoint);
                 
                 if (!usedTrafficLight) {
-                    console.log(`Potential jaywalking detected at ${segment.roadName}!`);
+                    console.log(`⚠️ Potential jaywalking detected at ${segment.roadName}!`);
                     recordJaywalking(crossingPoint[0], crossingPoint[1], segment.roadName);
                     return {
                         crossed: true,
@@ -240,7 +290,7 @@ function checkRoadCrossing(prevPosition, currentPosition) {
                         crossingPoint: crossingPoint
                     };
                 } else {
-                    console.log(`Road crossed at traffic light at ${segment.roadName}`);
+                    console.log(`✅ Road crossed at traffic light at ${segment.roadName}`);
                     return {
                         crossed: true,
                         usedTrafficLight: true,
@@ -323,12 +373,52 @@ function recordJaywalking(lat, lon, roadName) {
 
 // Geometric utility functions
 function lineSegmentsIntersect(x1, y1, x2, y2, x3, y3, x4, y4) {
+    // Handle edge cases - check if lines are parallel
+    const denominator = ((y4-y3)*(x2-x1) - (x4-x3)*(y2-y1));
+    if (denominator === 0) {
+        return false; // Lines are parallel
+    }
+    
     // Calculate the direction of the lines
-    const uA = ((x4-x3)*(y1-y3) - (y4-y3)*(x1-x3)) / ((y4-y3)*(x2-x1) - (x4-x3)*(y2-y1));
-    const uB = ((x2-x1)*(y1-y3) - (y2-y1)*(x1-x3)) / ((y4-y3)*(x2-x1) - (x4-x3)*(y2-y1));
+    const uA = ((x4-x3)*(y1-y3) - (y4-y3)*(x1-x3)) / denominator;
+    const uB = ((x2-x1)*(y1-y3) - (y2-y1)*(x1-x3)) / denominator;
     
     // If uA and uB are between 0-1, lines are colliding
     return (uA >= 0 && uA <= 1 && uB >= 0 && uB <= 1);
+}
+
+// Calculate the minimum distance from a point to a line segment
+function distanceToLineSegment(px, py, x1, y1, x2, y2) {
+    const A = px - x1;
+    const B = py - y1;
+    const C = x2 - x1;
+    const D = y2 - y1;
+
+    const dot = A * C + B * D;
+    const lenSq = C * C + D * D;
+    let param = -1;
+    
+    if (lenSq !== 0) // in case of 0 length line
+        param = dot / lenSq;
+
+    let xx, yy;
+
+    if (param < 0) {
+        xx = x1;
+        yy = y1;
+    } else if (param > 1) {
+        xx = x2;
+        yy = y2;
+    } else {
+        xx = x1 + param * C;
+        yy = y1 + param * D;
+    }
+
+    const dx = px - xx;
+    const dy = py - yy;
+    
+    // Convert to meters using a rough approximation (111,139 meters per degree)
+    return Math.sqrt(dx * dx + dy * dy) * 111139;
 }
 
 function findIntersectionPoint(x1, y1, x2, y2, x3, y3, x4, y4) {

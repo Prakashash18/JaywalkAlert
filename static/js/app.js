@@ -217,10 +217,15 @@ function startLocationTracking() {
     );
 }
 
+// Store the last position for road crossing checks
+let lastRoadCheckPosition = null;
+const MIN_DISTANCE_FOR_ROAD_CHECK = 5; // meters
+
 // Handle successful position update
 async function handlePositionUpdate(position) {
     const userLat = position.coords.latitude;
     const userLon = position.coords.longitude;
+    const currentPosition = { lat: userLat, lng: userLon };
 
     // Update user marker on map
     updateUserMarker(userLat, userLon);
@@ -247,6 +252,34 @@ async function handlePositionUpdate(position) {
         // Update UI based on response
         updateDetectionStatus(data.is_jaywalking, data.email_alert_sent);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
+
+        // Check for road crossing if road detection is active
+        if (roadDetectionActive && previousPosition) {
+            // Only check if we've moved a significant distance
+            if (!lastRoadCheckPosition || calculateDistance(
+                    lastRoadCheckPosition.lat, lastRoadCheckPosition.lng,
+                    currentPosition.lat, currentPosition.lng
+                ) >= MIN_DISTANCE_FOR_ROAD_CHECK) {
+                
+                // Update last check position
+                lastRoadCheckPosition = currentPosition;
+                
+                console.log("Checking for road crossing...");
+                const crossingResult = checkRoadCrossing(previousPosition, currentPosition);
+
+                if (crossingResult.crossed) {
+                    const statusText = crossingResult.usedTrafficLight ?
+                        `Road crossed safely at ${crossingResult.roadName} using traffic light` :
+                        `Warning: Jaywalking detected at ${crossingResult.roadName} without using traffic light`;
+
+                    showMessage(statusText, crossingResult.usedTrafficLight ? 'success' : 'warning');
+                    updateCrossingStatus(statusText, crossingResult.usedTrafficLight);
+                }
+            }
+        }
+        
+        // Update previous position for next check
+        previousPosition = currentPosition;
 
     } catch (error) {
         console.error('Error checking jaywalking:', error);
@@ -1150,17 +1183,26 @@ function loadRoadsNearUser() {
         window.roadLayers = [];
     }
     
-    // Log available functions for debugging
-    console.log("Available functions:", {
-        "window.loadRoadSegments": typeof window.loadRoadSegments === 'function',
-        "fetchRoadSegments": typeof fetchRoadSegments === 'function',
-        "window.displayRoadSegments": typeof window.displayRoadSegments === 'function',
-        "displayRoadsManually": typeof displayRoadsManually === 'function'
-    });
+    // Make sure we have traffic light data first
+    if (!window.allTrafficLights || window.allTrafficLights.length === 0) {
+        showMessage('Loading traffic lights first...', 'info');
+        loadTrafficLights().then(() => {
+            // Once traffic lights are loaded, proceed with road segments
+            fetchRoadSegmentsWithTrafficLights(position.lat, position.lng);
+        });
+    } else {
+        // Traffic lights already loaded, proceed with road segments
+        fetchRoadSegmentsWithTrafficLights(position.lat, position.lng);
+    }
+}
+
+// Fetch road segments with focus on roads with traffic lights
+function fetchRoadSegmentsWithTrafficLights(lat, lng) {
+    // Use a larger radius to ensure we capture all relevant roads
+    const searchRadius = 2000; // 2km
     
-    // Load road segments
     // Use our fetchRoadSegments function which properly handles the call to window.loadRoadSegments
-    fetchRoadSegments(position.lat, position.lng, 1000)
+    fetchRoadSegments(lat, lng, searchRadius)
         .then(segments => {
             if (!segments || segments.length === 0) {
                 console.warn("No road segments were loaded");
@@ -1174,6 +1216,9 @@ function loadRoadsNearUser() {
             window.roadSegments = segments;
             roadSegments = segments;
             
+            // Highlight roads that have traffic lights nearby
+            highlightRoadsWithTrafficLights(segments);
+            
             // The segments should already be displayed by fetchRoadSegments,
             // but we can add a fallback just in case
             if (roadLayers.length === 0) {
@@ -1183,9 +1228,63 @@ function loadRoadsNearUser() {
             }
         })
         .catch(error => {
-            console.error("Error in loadRoadsNearUser:", error);
+            console.error("Error in fetchRoadSegmentsWithTrafficLights:", error);
             showError(`Failed to load road segments: ${error.message}`);
         });
+}
+
+// Highlight roads that have traffic lights nearby
+function highlightRoadsWithTrafficLights(segments) {
+    if (!window.allTrafficLights || window.allTrafficLights.length === 0) {
+        console.warn("No traffic light data available for highlighting roads");
+        return;
+    }
+    
+    let roadsWithLightsCount = 0;
+    
+    // Iterate through road segments
+    for (const layer of roadLayers) {
+        if (!layer.getLatLngs) continue;
+        
+        const coords = layer.getLatLngs();
+        if (!coords || coords.length < 2) continue;
+        
+        // Check if any traffic light is near this road segment
+        let hasNearbyTrafficLight = false;
+        for (const light of window.allTrafficLights) {
+            // Check distance from traffic light to road segment
+            const distanceToSegment = distanceToLineSegment(
+                light.lat, light.lon,
+                coords[0].lat, coords[0].lng,
+                coords[1].lat, coords[1].lng
+            );
+            
+            if (distanceToSegment <= 30) { // 30 meters threshold
+                hasNearbyTrafficLight = true;
+                break;
+            }
+        }
+        
+        // Highlight roads with traffic lights
+        if (hasNearbyTrafficLight) {
+            layer.setStyle({
+                color: '#FF5500',
+                weight: 5,
+                opacity: 1
+            });
+            roadsWithLightsCount++;
+        } else {
+            // Make non-traffic-light roads less prominent
+            layer.setStyle({
+                color: '#aaaaaa',
+                weight: 2,
+                opacity: 0.5
+            });
+        }
+    }
+    
+    console.log(`Highlighted ${roadsWithLightsCount} roads with nearby traffic lights`);
+    showMessage(`Found ${roadsWithLightsCount} roads with traffic lights`, 'info');
 }
 
 // Fallback function to display road segments if the main function isn't available
