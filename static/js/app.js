@@ -223,15 +223,19 @@ const MIN_DISTANCE_FOR_ROAD_CHECK = 5; // meters
 
 // Handle successful position update
 async function handlePositionUpdate(position) {
+    console.log(`=== POSITION UPDATE ===`);
     const userLat = position.coords.latitude;
     const userLon = position.coords.longitude;
     const currentPosition = { lat: userLat, lng: userLon };
+    
+    console.log(`New position: (${userLat.toFixed(6)}, ${userLon.toFixed(6)})`);
 
     // Update user marker on map
     updateUserMarker(userLat, userLon);
 
     try {
         // Send position to server to check for jaywalking
+        console.log("Sending position to server for jaywalking check...");
         const response = await fetch('/check_jaywalking', {
             method: 'POST',
             headers: {
@@ -248,34 +252,57 @@ async function handlePositionUpdate(position) {
         }
 
         const data = await response.json();
+        console.log("Server jaywalking check response:", data);
 
         // Update UI based on response
         updateDetectionStatus(data.is_jaywalking, data.email_alert_sent);
         updateNearestTrafficLight(data.nearest_traffic_light_id, data.distance);
 
         // Check for road crossing if road detection is active
-        if (roadDetectionActive && previousPosition) {
-            // Only check if we've moved a significant distance
-            if (!lastRoadCheckPosition || calculateDistance(
+        if (roadDetectionActive) {
+            console.log("Road detection is active");
+            
+            if (!previousPosition) {
+                console.log("No previous position available - storing current position for next check");
+            } else {
+                // Only check if we've moved a significant distance
+                const distanceSinceLastCheck = !lastRoadCheckPosition ? Infinity : calculateDistance(
                     lastRoadCheckPosition.lat, lastRoadCheckPosition.lng,
                     currentPosition.lat, currentPosition.lng
-                ) >= MIN_DISTANCE_FOR_ROAD_CHECK) {
+                );
                 
-                // Update last check position
-                lastRoadCheckPosition = currentPosition;
+                console.log(`Distance since last road check: ${distanceSinceLastCheck.toFixed(2)}m (threshold: ${MIN_DISTANCE_FOR_ROAD_CHECK}m)`);
                 
-                console.log("Checking for road crossing...");
-                const crossingResult = checkRoadCrossing(previousPosition, currentPosition);
+                if (!lastRoadCheckPosition || distanceSinceLastCheck >= MIN_DISTANCE_FOR_ROAD_CHECK) {
+                    // Update last check position
+                    lastRoadCheckPosition = currentPosition;
+                    
+                    // Check if we need to load road segments
+                    if (!roadSegments || roadSegments.length === 0) {
+                        console.log("No road segments loaded - loading them now");
+                        await fetchRoadSegmentsWithTrafficLights(userLat, userLon);
+                    }
+                    
+                    console.log("Checking for road crossing...");
+                    const crossingResult = checkRoadCrossing(previousPosition, currentPosition);
 
-                if (crossingResult.crossed) {
-                    const statusText = crossingResult.usedTrafficLight ?
-                        `Road crossed safely at ${crossingResult.roadName} using traffic light` :
-                        `Warning: Jaywalking detected at ${crossingResult.roadName} without using traffic light`;
+                    if (crossingResult.crossed) {
+                        console.log("Road crossing detected!", crossingResult);
+                        const statusText = crossingResult.usedTrafficLight ?
+                            `Road crossed safely at ${crossingResult.roadName} using traffic light` :
+                            `Warning: Jaywalking detected at ${crossingResult.roadName} without using traffic light`;
 
-                    showMessage(statusText, crossingResult.usedTrafficLight ? 'success' : 'warning');
-                    updateCrossingStatus(statusText, crossingResult.usedTrafficLight);
+                        showMessage(statusText, crossingResult.usedTrafficLight ? 'success' : 'warning');
+                        updateCrossingStatus(statusText, crossingResult.usedTrafficLight);
+                    } else {
+                        console.log("No road crossing detected");
+                    }
+                } else {
+                    console.log("Skipping road crossing check - not moved enough distance");
                 }
             }
+        } else {
+            console.log("Road detection is not active - skipping road crossing check");
         }
         
         // Update previous position for next check
@@ -285,6 +312,8 @@ async function handlePositionUpdate(position) {
         console.error('Error checking jaywalking:', error);
         showError(`Error checking jaywalking: ${error.message}`);
     }
+    
+    console.log(`=== END POSITION UPDATE ===`);
 }
 
 // Last known user position
@@ -1072,13 +1101,16 @@ function openSettingsModal() {
 
 // Toggle road crossing detection
 function toggleRoadDetection() {
+    console.log(`=== TOGGLING ROAD DETECTION ===`);
     roadDetectionActive = !roadDetectionActive;
+    console.log(`Road detection active: ${roadDetectionActive}`);
 
     const crossingStatus = document.getElementById('crossingStatus');
     const toggleBtn = document.getElementById('toggleRoadDetectionBtn');
 
     if (roadDetectionActive) {
         // Enable road crossing detection
+        console.log("Enabling road crossing detection");
         if (crossingStatus) {
             crossingStatus.classList.remove('d-none');
             const statusText = document.getElementById('crossingStatusText');
@@ -1087,16 +1119,32 @@ function toggleRoadDetection() {
             }
             crossingStatus.classList.remove('bg-danger');
             crossingStatus.classList.add('bg-success');
+        } else {
+            console.warn("Crossing status element not found in the DOM");
         }
         
         if (toggleBtn) {
             toggleBtn.classList.replace('btn-outline-secondary', 'btn-secondary');
+        } else {
+            console.warn("Toggle button element not found in the DOM");
         }
 
         // Load road segments if user location is available
         if (userMarker) {
-            console.log("Loading road segments for detection");
+            console.log("User location available, loading road segments for detection");
+            
+            // Reset lastRoadCheckPosition to force immediate check
+            lastRoadCheckPosition = null;
+            
+            // Load road segments
             loadRoadsNearUser();
+            
+            // If we have a previous position, we can start checking immediately
+            if (previousPosition) {
+                console.log("Previous position available - can start crossing detection");
+            } else {
+                console.log("No previous position yet - will start crossing detection on next position update");
+            }
         } else {
             console.warn("User location not available, can't load road segments");
             showMessage('Enable location tracking to detect road crossings', 'warning');
@@ -1105,6 +1153,7 @@ function toggleRoadDetection() {
         showMessage('Road crossing detection activated', 'info');
     } else {
         // Disable road crossing detection
+        console.log("Disabling road crossing detection");
         if (crossingStatus) {
             crossingStatus.classList.add('d-none');
         }
@@ -1115,12 +1164,14 @@ function toggleRoadDetection() {
 
         // Clear road segments from map
         if (window.roadLayers) {
+            console.log(`Removing ${window.roadLayers.length} road layers from map`);
             window.roadLayers.forEach(layer => layer.remove());
             window.roadLayers = [];
         }
 
         showMessage('Road crossing detection deactivated', 'info');
     }
+    console.log(`=== ROAD DETECTION TOGGLE COMPLETE ===`);
 }
 
 // Update crossing status display
@@ -1198,23 +1249,52 @@ function loadRoadsNearUser() {
 
 // Fetch road segments with focus on roads with traffic lights
 function fetchRoadSegmentsWithTrafficLights(lat, lng) {
+    console.log(`=== FETCHING ROAD SEGMENTS WITH TRAFFIC LIGHTS ===`);
+    console.log(`Center: (${lat.toFixed(6)}, ${lng.toFixed(6)})`);
+    
     // Use a larger radius to ensure we capture all relevant roads
     const searchRadius = 2000; // 2km
+    console.log(`Search radius: ${searchRadius}m`);
+    
+    // Check if we have traffic light data
+    if (!window.allTrafficLights || window.allTrafficLights.length === 0) {
+        console.error("No traffic light data available - cannot find roads with traffic lights");
+        showMessage("No traffic light data available - reloading traffic lights", "warning");
+        
+        // Try to load traffic lights first
+        return loadTrafficLights().then(() => {
+            if (window.allTrafficLights && window.allTrafficLights.length > 0) {
+                console.log(`Traffic lights loaded: ${window.allTrafficLights.length}`);
+                // Now try again to fetch road segments
+                return fetchRoadSegmentsWithTrafficLights(lat, lng);
+            } else {
+                showError("Could not load traffic light data - jaywalking detection will not work");
+                return null;
+            }
+        });
+    }
+    
+    console.log(`Using ${window.allTrafficLights.length} traffic lights to find relevant roads`);
     
     // Use our fetchRoadSegments function which properly handles the call to window.loadRoadSegments
-    fetchRoadSegments(lat, lng, searchRadius)
+    return fetchRoadSegments(lat, lng, searchRadius)
         .then(segments => {
             if (!segments || segments.length === 0) {
-                console.warn("No road segments were loaded");
+                console.warn("No road segments were loaded from API");
                 showMessage("No road segments found in this area", "warning");
-                return;
+                return null;
             }
             
-            console.log(`Loaded ${segments.length} road segments`);
+            console.log(`Loaded ${segments.length} road segments from API`);
             
             // Make sure roadSegments is updated globally
             window.roadSegments = segments;
             roadSegments = segments;
+            
+            // Log a sample of road segments for debugging
+            if (segments.length > 0) {
+                console.log("Sample road segment:", segments[0]);
+            }
             
             // Highlight roads that have traffic lights nearby
             highlightRoadsWithTrafficLights(segments);
@@ -1225,11 +1305,17 @@ function fetchRoadSegmentsWithTrafficLights(lat, lng) {
                 console.log("No road layers created, using fallback display");
                 // Fallback to displaying roads manually
                 displayRoadsManually(segments);
+            } else {
+                console.log(`Road layers created: ${roadLayers.length}`);
             }
+            
+            console.log(`=== ROAD SEGMENTS FETCHING COMPLETE ===`);
+            return segments;
         })
         .catch(error => {
             console.error("Error in fetchRoadSegmentsWithTrafficLights:", error);
             showError(`Failed to load road segments: ${error.message}`);
+            return null;
         });
 }
 
