@@ -793,6 +793,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Add event listener for settings form
     document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
+    
+    // Add event listener for simulation button when it exists
+    document.addEventListener('click', function(e) {
+        if (e.target && e.target.id === 'startSimulationBtn') {
+            toggleSimulation();
+        }
+    });
 
     initMap();
 
@@ -996,6 +1003,213 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
     const φ2 = lat2 * Math.PI / 180;
     const Δφ = (lat2 - lat1) * Math.PI / 180;
     const Δλ = (lon2 - lon1) * Math.PI / 180;
+
+
+// Simulation controls for testing jaywalking detection
+let simulationActive = false;
+let simulationPath = [];
+let simulationMarker = null;
+let simulationInterval = null;
+let currentPointIndex = 0;
+
+// Create a simulated walking path
+function createSimulationPath(startLat, startLon, numPoints = 20, distanceMeters = 15) {
+    // Start with the given position
+    const path = [[startLat, startLon]];
+    
+    // Create a path that walks in roughly a square pattern
+    let currentLat = startLat;
+    let currentLon = startLon;
+    
+    // Walk directions: north, east, south, west to create a square
+    const directions = [
+        [1, 0],   // North
+        [0, 1],   // East
+        [-1, 0],  // South
+        [0, -1]   // West
+    ];
+    
+    // Number of points per side
+    const pointsPerSide = Math.floor(numPoints / 4);
+    
+    // Approximate conversion: 1 degree = 111,139 meters
+    const degreePerMeter = 1 / 111139;
+    const step = distanceMeters * degreePerMeter;
+    
+    // Create each point in the path
+    for (let i = 0; i < numPoints; i++) {
+        const dirIndex = Math.floor(i / pointsPerSide) % 4;
+        const [latDir, lonDir] = directions[dirIndex];
+        
+        currentLat += latDir * step;
+        currentLon += lonDir * step;
+        
+        path.push([currentLat, currentLon]);
+    }
+    
+    return path;
+}
+
+// Start the walking simulation
+function startSimulation() {
+    if (simulationActive) return;
+    
+    // Get current map center or user position if available
+    const centerPoint = userMarker ? userMarker.getLatLng() : map.getCenter();
+    const startLat = centerPoint.lat;
+    const startLon = centerPoint.lng;
+    
+    // Create a simulation path
+    simulationPath = createSimulationPath(startLat, startLon, 40, 10);
+    currentPointIndex = 0;
+    
+    // Create simulation marker if it doesn't exist
+    if (!simulationMarker) {
+        simulationMarker = L.marker(simulationPath[0], {
+            icon: L.divIcon({
+                className: 'simulation-marker',
+                html: '<i class="bi bi-person-fill text-danger" style="font-size: 20px;"></i>',
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            })
+        }).addTo(map);
+    } else {
+        simulationMarker.setLatLng(simulationPath[0]);
+    }
+    
+    // Draw the simulation path
+    if (window.simulationPathLine) {
+        window.simulationPathLine.remove();
+    }
+    
+    window.simulationPathLine = L.polyline(simulationPath, {
+        color: 'red',
+        dashArray: '5, 10',
+        weight: 2
+    }).addTo(map);
+    
+    // Center map on start point
+    map.setView(simulationPath[0], 18);
+    
+    // Set simulation as active
+    simulationActive = true;
+    document.getElementById('startSimulationBtn').textContent = 'Stop Simulation';
+    document.getElementById('startSimulationBtn').classList.add('btn-danger');
+    document.getElementById('startSimulationBtn').classList.remove('btn-primary');
+    
+    // Store the previous position for road crossing detection
+    let prevPosition = null;
+    
+    // Move along the path at regular intervals
+    simulationInterval = setInterval(() => {
+        if (currentPointIndex >= simulationPath.length - 1) {
+            // End of path reached, stop simulation
+            stopSimulation();
+            return;
+        }
+        
+        // Store previous position for road crossing check
+        prevPosition = {
+            lat: simulationPath[currentPointIndex][0],
+            lng: simulationPath[currentPointIndex][1]
+        };
+        
+        // Move to next point
+        currentPointIndex++;
+        const nextPoint = simulationPath[currentPointIndex];
+        
+        // Update marker position
+        simulationMarker.setLatLng(nextPoint);
+        
+        // Move map view with marker
+        map.panTo(nextPoint);
+        
+        // Current position for checks
+        const currentPosition = {
+            lat: nextPoint[0],
+            lng: nextPoint[1]
+        };
+        
+        console.log(`Simulation moving to: (${nextPoint[0].toFixed(6)}, ${nextPoint[1].toFixed(6)})`);
+        
+        // Check for road crossing if roads are loaded and road detection is active
+        if (roadDetectionActive && roadSegments.length > 0 && prevPosition) {
+            console.log("Checking for road crossing in simulation...");
+            const crossingResult = checkRoadCrossing(prevPosition, currentPosition);
+            
+            if (crossingResult.crossed) {
+                console.log("Road crossing detected in simulation!", crossingResult);
+                const statusText = crossingResult.usedTrafficLight ?
+                    `Simulation: Road crossed safely at ${crossingResult.roadName} using traffic light` :
+                    `Simulation: Jaywalking detected at ${crossingResult.roadName} without using traffic light`;
+                
+                showMessage(statusText, crossingResult.usedTrafficLight ? 'success' : 'warning');
+                updateCrossingStatus(statusText, crossingResult.usedTrafficLight);
+            }
+        } else {
+            console.log("Skipping road crossing check - road detection inactive or no roads loaded");
+        }
+        
+        // Send position to server (optional - you can disable this if you don't want server updates)
+        fetch('/check_jaywalking', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                latitude: nextPoint[0],
+                longitude: nextPoint[1]
+            }),
+        }).catch(error => console.error('Error checking jaywalking:', error));
+        
+    }, 1000); // Move every second
+    
+    showMessage('Walking simulation started', 'info');
+}
+
+// Stop the walking simulation
+function stopSimulation() {
+    if (!simulationActive) return;
+    
+    // Clear the interval
+    if (simulationInterval) {
+        clearInterval(simulationInterval);
+        simulationInterval = null;
+    }
+    
+    // Remove the marker
+    if (simulationMarker) {
+        simulationMarker.remove();
+        simulationMarker = null;
+    }
+    
+    // Remove the path line
+    if (window.simulationPathLine) {
+        window.simulationPathLine.remove();
+        window.simulationPathLine = null;
+    }
+    
+    // Reset state
+    simulationActive = false;
+    simulationPath = [];
+    currentPointIndex = 0;
+    
+    // Reset button
+    document.getElementById('startSimulationBtn').textContent = 'Start Simulation';
+    document.getElementById('startSimulationBtn').classList.remove('btn-danger');
+    document.getElementById('startSimulationBtn').classList.add('btn-primary');
+    
+    showMessage('Walking simulation stopped', 'info');
+}
+
+// Toggle simulation
+function toggleSimulation() {
+    if (simulationActive) {
+        stopSimulation();
+    } else {
+        startSimulation();
+    }
+}
 
     const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
               Math.cos(φ1) * Math.cos(φ2) *
