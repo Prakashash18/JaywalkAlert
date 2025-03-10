@@ -249,7 +249,7 @@ function startLocationTracking() {
     const fallbackOptions = {
         enableHighAccuracy: false,
         timeout: 30000,
-        maximumAge: 60000  // Allow cached position up to 1 minute old
+        maximumAge: 300000  // Allow cached position up to 5 minutes old for better fallback
     };
 
     // First try to get a single position to ensure we can get location
@@ -553,6 +553,8 @@ function updateDetectionStatus(isJaywalking, emailSent) {
 function handleLocationError(error) {
     let errorMessage;
     let troubleshootingTips = '';
+    
+    console.log("Geolocation error:", error.code, error.message);
 
     switch(error.code) {
         case error.PERMISSION_DENIED:
@@ -878,15 +880,26 @@ function continueWithManualLocation(lat, lon) {
             <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.3521, 103.8198)">Singapore Center</button>
             <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.3521, 103.8250)">Orchard Road</button>
             <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.2833, 103.8333)">Sentosa</button>
+            <button class="btn btn-sm btn-outline-primary m-1" onclick="startSimulatedWalking()">Start Simulated Walking</button>
         </div>
     `;
     document.getElementById('errorDisplay').classList.add('d-none');
     document.getElementById('detectionResults').classList.remove('d-none');
 
+    // Update step status
+    updateStepStatus(1, 'complete');
+    updateStepStatus(2, 'pending');
+
     // Update map marker
     updateUserMarker(lat, lon);
+    
+    // Make sure lastUserPosition is set for simulation
+    lastUserPosition = {lat: lat, lng: lon};
 
     console.log(`Testing with manual location: ${lat}, ${lon}`);
+    
+    // Show success message
+    showMessage('Manual location set successfully. You can now load traffic lights and roads.', 'success');
 
     // Call the check jaywalking function with manual coordinates
     fetch('/check_jaywalking', {
@@ -1825,4 +1838,127 @@ function displayRoadsManually(segments) {
     });
     
     console.log(`Displayed ${window.roadLayers.length} road segments on map`);
+}
+
+
+// Simulated walking - moves user in small increments to test jaywalking detection
+let simulationInterval = null;
+let simulationStep = 0;
+const simulationPaths = [
+    // Path that crosses a road without using traffic light
+    [
+        {lat: 1.3521, lng: 103.8198},
+        {lat: 1.3526, lng: 103.8201},
+        {lat: 1.3531, lng: 103.8204},
+        {lat: 1.3536, lng: 103.8207},
+        {lat: 1.3541, lng: 103.8210}
+    ],
+    // Path near Orchard Road
+    [
+        {lat: 1.3021, lng: 103.8350},
+        {lat: 1.3026, lng: 103.8355},
+        {lat: 1.3031, lng: 103.8360},
+        {lat: 1.3036, lng: 103.8365},
+        {lat: 1.3041, lng: 103.8370}
+    ]
+];
+let currentSimulationPath = 0;
+
+function startSimulatedWalking() {
+    if (simulationInterval) {
+        stopSimulatedWalking();
+        return;
+    }
+    
+    showLoading('Starting simulation...');
+    
+    // Make sure we have traffic lights and roads loaded
+    if (!window.trafficLightsLoaded) {
+        showMessage('Please load traffic lights first', 'warning');
+        loadTrafficLights().then(() => {
+            loadRoadsNearUser();
+            continueSimulation();
+        });
+    } else if (!window.roadSegmentsLoaded) {
+        showMessage('Please load roads first', 'warning');
+        loadRoadsNearUser().then(() => {
+            continueSimulation();
+        });
+    } else {
+        continueSimulation();
+    }
+}
+
+function continueSimulation() {
+    // Reset simulation
+    simulationStep = 0;
+    
+    // Start simulation interval
+    simulationInterval = setInterval(() => {
+        const path = simulationPaths[currentSimulationPath];
+        
+        if (simulationStep >= path.length) {
+            // End of path, stop or restart
+            simulationStep = 0;
+            currentSimulationPath = (currentSimulationPath + 1) % simulationPaths.length;
+            showMessage('Switching to next simulation path', 'info');
+        }
+        
+        const position = path[simulationStep];
+        console.log(`Simulated position: ${position.lat}, ${position.lng}`);
+        
+        // Update marker and trigger position update logic
+        updateUserMarker(position.lat, position.lng);
+        
+        // Create fake position object similar to geolocation API
+        const fakePosition = {
+            coords: {
+                latitude: position.lat,
+                longitude: position.lng,
+                accuracy: 10,
+                heading: 90,
+                speed: 1.2
+            },
+            timestamp: Date.now()
+        };
+        
+        // Process this position as if it came from geolocation API
+        handlePositionUpdate(fakePosition);
+        
+        simulationStep++;
+    }, 2000); // Move every 2 seconds
+    
+    hideLoading();
+    showMessage('Simulation started - walking along predefined path', 'info');
+    
+    // Update button text
+    document.getElementById('startSimulationBtn').textContent = 'Stop Simulation';
+    document.getElementById('startSimulationBtn').classList.replace('btn-primary', 'btn-danger');
+}
+
+function stopSimulatedWalking() {
+    if (simulationInterval) {
+        clearInterval(simulationInterval);
+        simulationInterval = null;
+        showMessage('Simulation stopped', 'info');
+        
+        // Reset button text
+        document.getElementById('startSimulationBtn').textContent = 'Start Simulation';
+        document.getElementById('startSimulationBtn').classList.replace('btn-danger', 'btn-primary');
+    }
+}
+
+// Function to set a manual location (for testing)
+function setManualLocation(lat, lon) {
+    // Stop any ongoing simulation
+    if (simulationInterval) {
+        stopSimulatedWalking();
+    }
+    
+    showLoading('Setting manual location...');
+    
+    // Continue with the existing manual location logic
+    continueWithManualLocation(lat, lon);
+    
+    hideLoading();
 }
