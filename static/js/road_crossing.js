@@ -348,9 +348,11 @@ function checkRoadCrossing(prevPosition, currentPosition) {
                 // Check if traffic light was used
                 const usedTrafficLight = checkIfTrafficLightUsed(crossingPoint);
 
+                // Record both legal and illegal crossings to the backend
+                recordJaywalking(crossingPoint[0], crossingPoint[1], segment.roadName || 'Unnamed Road', usedTrafficLight);
+                
                 if (!usedTrafficLight) {
                     console.log(`⚠️ JAYWALKING DETECTED at ${segment.roadName || 'Unnamed Road'}!`);
-                    recordJaywalking(crossingPoint[0], crossingPoint[1], segment.roadName || 'Unnamed Road');
                     console.log(`=== END ROAD CROSSING CHECK: JAYWALKING DETECTED ===`);
                     
                     return {
@@ -444,7 +446,9 @@ function checkIfTrafficLightUsed(crossingPoint) {
 }
 
 // Record jaywalking incident to the server
-function recordJaywalking(lat, lon, roadName) {
+function recordJaywalking(lat, lon, roadName, usedTrafficLight = false) {
+    console.log(`Recording road crossing: ${roadName}, Used traffic light: ${usedTrafficLight}`);
+    
     fetch('/record_jaywalking', {
         method: 'POST',
         headers: {
@@ -453,18 +457,19 @@ function recordJaywalking(lat, lon, roadName) {
         body: JSON.stringify({
             latitude: lat,
             longitude: lon,
-            road_name: roadName
+            road_name: roadName,
+            used_traffic_light: usedTrafficLight
         }),
     })
     .then(response => response.json())
     .then(data => {
-        console.log("Jaywalking incident recorded:", data);
+        console.log("Road crossing incident recorded:", data);
         if (data.email_alert_sent) {
             showMessage("Alert sent to your email about crossing without a traffic light");
         }
     })
     .catch(error => {
-        console.error('Error recording jaywalking:', error);
+        console.error('Error recording road crossing:', error);
     });
 }
 

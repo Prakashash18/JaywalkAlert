@@ -283,6 +283,9 @@ def create_app():
             user_lat = float(data.get('latitude'))
             user_lon = float(data.get('longitude'))
             road_name = data.get('road_name', 'Unknown Road')
+            used_traffic_light = data.get('used_traffic_light', False)  # Get this from frontend
+
+            logger.info(f"Road crossing detected at ({user_lat}, {user_lon}), road: {road_name}, used_traffic_light: {used_traffic_light}")
 
             # Create user location point
             user_point = Point(user_lon, user_lat)
@@ -313,7 +316,8 @@ def create_app():
             min_distance = distances[min_distance_idx]
             nearest_light_id = traffic_lights_gdf.iloc[min_distance_idx]['id']
 
-            # Record the incident
+            # Record the incident - trust the frontend's determination
+            # Frontend is already doing the check if traffic light was used
             from models import RoadCrossingIncident
             
             incident = RoadCrossingIncident(
@@ -321,14 +325,15 @@ def create_app():
                 longitude=user_lon,
                 road_name=road_name,
                 nearest_traffic_light_id=int(nearest_light_id),
-                nearest_traffic_light_distance=float(min_distance)
+                nearest_traffic_light_distance=float(min_distance),
+                used_traffic_light=bool(used_traffic_light)  # Store whether traffic light was used
             )
             db.session.add(incident)
             db.session.commit()
             
+            # Only send email alert for actual jaywalking (not using traffic light)
             email_alert_sent = False
-            # Send email alert if enabled
-            if session.get('enable_email_alerts') and session.get('user_email'):
+            if not used_traffic_light and session.get('enable_email_alerts') and session.get('user_email'):
                 email_alert_sent = send_email_alert(
                     session.get('user_email'),
                     user_lat,
@@ -337,6 +342,7 @@ def create_app():
 
             return jsonify({
                 'success': True,
+                'is_jaywalking': not used_traffic_light,
                 'incident_id': incident.id,
                 'road_name': road_name,
                 'nearest_traffic_light_id': int(nearest_light_id),
