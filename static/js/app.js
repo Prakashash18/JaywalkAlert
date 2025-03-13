@@ -55,7 +55,7 @@ function addLegend() {
 function showLoading(message) {
     const loadingHud = document.getElementById('loadingHud');
     const loadingMessage = document.getElementById('loadingMessage');
-
+    
     if (loadingHud && loadingMessage) {
         loadingMessage.textContent = message || 'Loading...';
         loadingHud.classList.remove('d-none');
@@ -74,13 +74,13 @@ function hideLoading() {
 function updateStepStatus(stepNumber, status) {
     const step = document.getElementById(`step${stepNumber}`);
     if (!step) return;
-
+    
     const badge = step.querySelector('.badge');
     if (!badge) return;
-
+    
     // Reset classes
     badge.className = 'badge';
-
+    
     switch(status) {
         case 'active':
             badge.classList.add('bg-primary');
@@ -110,10 +110,10 @@ async function loadTrafficLights() {
 
         // Update step indicator
         updateStepStatus(2, 'active');
-
+        
         // Show loading indicator
         showLoading('Fetching traffic lights from server...');
-
+        
         console.log("Fetching traffic lights from server...");
         const response = await fetch('/get_traffic_lights');
         if (!response.ok) {
@@ -187,24 +187,24 @@ async function loadTrafficLights() {
 
         // Update step indicator
         updateStepStatus(2, 'complete');
-
+        
         // Hide loading indicator
         hideLoading();
-
+        
         // Show success message
         showMessage(`Successfully loaded ${validLights} traffic lights`, 'success');
-
+        
         return true;
     } catch (error) {
         console.error('Error loading traffic lights:', error);
         showError(`Failed to load traffic lights: ${error.message}`);
-
+        
         // Update step indicator
         updateStepStatus(2, 'inactive');
-
+        
         // Hide loading indicator
         hideLoading();
-
+        
         return false;
     }
 }
@@ -224,7 +224,7 @@ function startLocationTracking() {
 
     // Update step indicator
     updateStepStatus(1, 'active');
-
+    
     // Show loading indicator
     showLoading('Acquiring your location...');
 
@@ -249,7 +249,7 @@ function startLocationTracking() {
     const fallbackOptions = {
         enableHighAccuracy: false,
         timeout: 30000,
-        maximumAge: 300000  // Allow cached position up to 5 minutes old for better fallback
+        maximumAge: 60000  // Allow cached position up to 1 minute old
     };
 
     // First try to get a single position to ensure we can get location
@@ -268,23 +268,23 @@ function startLocationTracking() {
                 handleLocationError,
                 highAccuracyOptions
             );
-
+            
             // Update step status
             updateStepStatus(1, 'complete');
-
+            
             // Hide loading indicator
             hideLoading();
-
+            
             // Show success message
             showMessage('Location tracking activated successfully', 'success');
-
+            
             // Highlight the "Load Roads" button as the next step
             updateStepStatus(3, 'pending');
         },
         function(error) {
             console.log("High accuracy position failed, trying fallback", error);
             showLoading('High accuracy failed. Trying with lower accuracy...');
-
+            
             // Try again with less demanding options
             navigator.geolocation.getCurrentPosition(
                 function(position) {
@@ -300,16 +300,16 @@ function startLocationTracking() {
                         handleLocationError,
                         fallbackOptions
                     );
-
+                    
                     // Update step status
                     updateStepStatus(1, 'complete');
-
+                    
                     // Hide loading indicator
                     hideLoading();
-
+                    
                     // Show success message with warning about accuracy
                     showMessage('Location tracking activated with lower accuracy', 'warning');
-
+                    
                     // Highlight the "Load Roads" button as the next step
                     updateStepStatus(3, 'pending');
                 },
@@ -336,7 +336,7 @@ async function handlePositionUpdate(position) {
     const userLat = position.coords.latitude;
     const userLon = position.coords.longitude;
     const currentPosition = { lat: userLat, lng: userLon };
-
+    
     console.log(`New position: (${userLat.toFixed(6)}, ${userLon.toFixed(6)})`);
 
     // Update user marker on map
@@ -370,7 +370,7 @@ async function handlePositionUpdate(position) {
         // Check for road crossing if road detection is active
         if (roadDetectionActive) {
             console.log("Road detection is active");
-
+            
             if (!previousPosition) {
                 console.log("No previous position available - storing current position for next check");
             } else {
@@ -379,19 +379,19 @@ async function handlePositionUpdate(position) {
                     lastRoadCheckPosition.lat, lastRoadCheckPosition.lng,
                     currentPosition.lat, currentPosition.lng
                 );
-
+                
                 console.log(`Distance since last road check: ${distanceSinceLastCheck.toFixed(2)}m (threshold: ${MIN_DISTANCE_FOR_ROAD_CHECK}m)`);
-
+                
                 if (!lastRoadCheckPosition || distanceSinceLastCheck >= MIN_DISTANCE_FOR_ROAD_CHECK) {
                     // Update last check position
                     lastRoadCheckPosition = currentPosition;
-
+                    
                     // Check if we need to load road segments
                     if (!roadSegments || roadSegments.length === 0) {
                         console.log("No road segments loaded - loading them now");
                         await fetchRoadSegmentsWithTrafficLights(userLat, userLon);
                     }
-
+                    
                     console.log("Checking for road crossing...");
                     const crossingResult = checkRoadCrossing(previousPosition, currentPosition);
 
@@ -413,7 +413,7 @@ async function handlePositionUpdate(position) {
         } else {
             console.log("Road detection is not active - skipping road crossing check");
         }
-
+        
         // Update previous position for next check
         previousPosition = currentPosition;
 
@@ -421,7 +421,7 @@ async function handlePositionUpdate(position) {
         console.error('Error checking jaywalking:', error);
         showError(`Error checking jaywalking: ${error.message}`);
     }
-
+    
     console.log(`=== END POSITION UPDATE ===`);
 }
 
@@ -554,8 +554,6 @@ function handleLocationError(error) {
     let errorMessage;
     let troubleshootingTips = '';
 
-    console.log("Geolocation error:", error.code, error.message);
-
     switch(error.code) {
         case error.PERMISSION_DENIED:
             errorMessage = "Location permission denied.";
@@ -636,16 +634,16 @@ function resetLocationPermission() {
         navigator.permissions.query({ name: 'geolocation' })
             .then(function(permissionStatus) {
                 console.log('Current permission state:', permissionStatus.state);
-
+                
                 // Request a new permission
                 showMessage('Requesting location permission again...', 'info');
-
+                
                 // Force a new permission prompt by clearing any internal state
                 if (locationWatchId) {
                     navigator.geolocation.clearWatch(locationWatchId);
                     locationWatchId = null;
                 }
-
+                
                 // Use a setTimeout to give browser time to reset internal state
                 setTimeout(() => {
                     startLocationTracking();
@@ -683,7 +681,7 @@ function showError(message, troubleshootingTips = '') {
 
 // Handle privacy consent
 // Make function globally accessible for the onclick handler
-window.handleAccept = function handleAccept() {
+function handleAccept() {
     consentGranted = true;
 
     // Hide the consent dialog without using Bootstrap Modal API
@@ -796,13 +794,6 @@ document.addEventListener('DOMContentLoaded', function() {
     // Add event listener for settings form
     document.getElementById('saveSettingsBtn').addEventListener('click', saveSettings);
 
-    // Add event listener for simulation button when it exists
-    document.addEventListener('click', function(e) {
-        if (e.target && e.target.id === 'startSimulationBtn') {
-            toggleSimulation();
-        }
-    });
-
     initMap();
 
     // Show location status message
@@ -880,26 +871,15 @@ function continueWithManualLocation(lat, lon) {
             <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.3521, 103.8198)">Singapore Center</button>
             <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.3521, 103.8250)">Orchard Road</button>
             <button class="btn btn-sm btn-outline-secondary m-1" onclick="setManualLocation(1.2833, 103.8333)">Sentosa</button>
-            <button class="btn btn-sm btn-outline-primary m-1" onclick="startSimulatedWalking()">Start Simulated Walking</button>
         </div>
     `;
     document.getElementById('errorDisplay').classList.add('d-none');
     document.getElementById('detectionResults').classList.remove('d-none');
 
-    // Update step status
-    updateStepStatus(1, 'complete');
-    updateStepStatus(2, 'pending');
-
     // Update map marker
     updateUserMarker(lat, lon);
 
-    // Make sure lastUserPosition is set for simulation
-    lastUserPosition = {lat: lat, lng: lon};
-
     console.log(`Testing with manual location: ${lat}, ${lon}`);
-
-    // Show success message
-    showMessage('Manual location set successfully. You can now load traffic lights and roads.', 'success');
 
     // Call the check jaywalking function with manual coordinates
     fetch('/check_jaywalking', {
@@ -1016,219 +996,13 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
     const φ2 = lat2 * Math.PI / 180;
     const Δφ = (lat2 - lat1) * Math.PI / 180;
     const Δλ = (lon2 - lon1) * Math.PI / 180;
+
     const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
               Math.cos(φ1) * Math.cos(φ2) *
               Math.sin(Δλ/2) * Math.sin(Δλ/2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 
     return R * c; // Distance in meters
-}
-
-// Simulation controls for testing jaywalking detection
-let simulationActive = false;
-let simulationPath = [];
-let simulationMarker = null;
-let simulationInterval = null;
-let currentPointIndex = 0;
-
-// Create a simulated walking path
-function createSimulationPath(startLat, startLon, numPoints = 20, distanceMeters = 15) {
-    // Start with the given position
-    const path = [[startLat, startLon]];
-
-    // Create a path that walks in roughly a square pattern
-    let currentLat = startLat;
-    let currentLon = startLon;
-
-    // Walk directions: north, east, south, west to create a square
-    const directions = [
-        [1, 0],   // North
-        [0, 1],   // East
-        [-1, 0],  // South
-        [0, -1]   // West
-    ];
-
-    // Number of points per side
-    const pointsPerSide = Math.floor(numPoints / 4);
-
-    // Approximate conversion: 1 degree = 111,139 meters
-    const degreePerMeter = 1 / 111139;
-    const step = distanceMeters * degreePerMeter;
-
-    // Create each point in the path
-    for (let i = 0; i < numPoints; i++) {
-        const dirIndex = Math.floor(i / pointsPerSide) % 4;
-        const [latDir, lonDir] = directions[dirIndex];
-
-        currentLat += latDir * step;
-        currentLon += lonDir * step;
-
-        path.push([currentLat, currentLon]);
-    }
-
-    return path;
-}
-
-// Start the walking simulation
-function startSimulation() {
-    if (simulationActive) return;
-
-    // Get current map center or user position if available
-    const centerPoint = userMarker ? userMarker.getLatLng() : map.getCenter();
-    const startLat = centerPoint.lat;
-    const startLon = centerPoint.lng;
-
-    // Create a simulation path
-    simulationPath = createSimulationPath(startLat, startLon, 40, 10);
-    currentPointIndex = 0;
-
-    // Create simulation marker if it doesn't exist
-    if (!simulationMarker) {
-        simulationMarker = L.marker(simulationPath[0], {
-            icon: L.divIcon({
-                className: 'simulation-marker',
-                html: '<i class="bi bi-person-fill text-danger" style="font-size: 20px;"></i>',
-                iconSize: [20, 20],
-                iconAnchor: [10, 10]
-            })
-        }).addTo(map);
-    } else {
-        simulationMarker.setLatLng(simulationPath[0]);
-    }
-
-    // Draw the simulation path
-    if (window.simulationPathLine) {
-        window.simulationPathLine.remove();
-    }
-
-    window.simulationPathLine = L.polyline(simulationPath, {
-        color: 'red',
-        dashArray: '5, 10',
-        weight: 2
-    }).addTo(map);
-
-    // Center map on start point
-    map.setView(simulationPath[0], 18);
-
-    // Set simulation as active
-    simulationActive = true;
-    document.getElementById('startSimulationBtn').textContent = 'Stop Simulation';
-    document.getElementById('startSimulationBtn').classList.add('btn-danger');
-    document.getElementById('startSimulationBtn').classList.remove('btn-primary');
-
-    // Store the previous position for road crossing detection
-    let prevPosition = null;
-
-    // Move along the path at regular intervals
-    simulationInterval = setInterval(() => {
-        if (currentPointIndex >= simulationPath.length - 1) {
-            // End of path reached, stop simulation
-            stopSimulation();
-            return;
-        }
-
-        // Store previous position for road crossing check
-        prevPosition = {
-            lat: simulationPath[currentPointIndex][0],
-            lng: simulationPath[currentPointIndex][1]
-        };
-
-        // Move to next point
-        currentPointIndex++;
-        const nextPoint = simulationPath[currentPointIndex];
-
-        // Update marker position
-        simulationMarker.setLatLng(nextPoint);
-
-        // Move map view with marker
-        map.panTo(nextPoint);
-
-        // Current position for checks
-        const currentPosition = {
-            lat: nextPoint[0],
-            lng: nextPoint[1]
-        };
-
-        console.log(`Simulation moving to: (${nextPoint[0].toFixed(6)}, ${nextPoint[1].toFixed(6)})`);
-
-        // Check for road crossing if roads are loaded and road detection is active
-        if (roadDetectionActive && roadSegments.length > 0 && prevPosition) {
-            console.log("Checking for road crossing in simulation...");
-            const crossingResult = checkRoadCrossing(prevPosition, currentPosition);
-
-            if (crossingResult.crossed) {
-                console.log("Road crossing detected in simulation!", crossingResult);
-                const statusText = crossingResult.usedTrafficLight ?
-                    `Simulation: Road crossed safely at ${crossingResult.roadName} using traffic light` :
-                    `Simulation: Jaywalking detected at ${crossingResult.roadName} without using traffic light`;
-
-                showMessage(statusText, crossingResult.usedTrafficLight ? 'success' : 'warning');
-                updateCrossingStatus(statusText, crossingResult.usedTrafficLight);
-            }
-        } else {
-            console.log("Skipping road crossing check - road detection inactive or no roads loaded");
-        }
-
-        // Send position to server (optional - you can disable this if you don't want server updates)
-        fetch('/check_jaywalking', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                latitude: nextPoint[0],
-                longitude: nextPoint[1]
-            }),
-        }).catch(error => console.error('Error checking jaywalking:', error));
-
-    }, 1000); // Move every second
-
-    showMessage('Walking simulation started', 'info');
-}
-
-// Stop the walking simulation
-function stopSimulation() {
-    if (!simulationActive) return;
-
-    // Clear the interval
-    if (simulationInterval) {
-        clearInterval(simulationInterval);
-        simulationInterval = null;
-    }
-
-    // Remove the marker
-    if (simulationMarker) {
-        simulationMarker.remove();
-        simulationMarker = null;
-    }
-
-    // Remove the path line
-    if (window.simulationPathLine) {
-        window.simulationPathLine.remove();
-        window.simulationPathLine = null;
-    }
-
-    // Reset state
-    simulationActive = false;
-    simulationPath = [];
-    currentPointIndex = 0;
-
-    // Reset button
-    document.getElementById('startSimulationBtn').textContent = 'Start Simulation';
-    document.getElementById('startSimulationBtn').classList.remove('btn-danger');
-    document.getElementById('startSimulationBtn').classList.add('btn-primary');
-
-    showMessage('Walking simulation stopped', 'info');
-}
-
-
-// Toggle simulation
-function toggleSimulation() {
-    if (simulationActive) {
-        stopSimulation();
-    } else {
-        startSimulation();
-    }
 }
 
 // Function to update position and check for road crossings
@@ -1307,24 +1081,24 @@ async function fetchRoadSegments(latitude, longitude, radius) {
     try {
         // Update step indicator
         updateStepStatus(3, 'active');
-
+        
         // Show loading message
         showLoading(`Loading road segments within ${radius}m of your location...`);
-
+        
         showMessage('Loading road segments...', 'info');
-
+        
         // Use the loadRoadSegments function from road_crossing.js
         const segments = await window.loadRoadSegments(latitude, longitude, radius);
-
+        
         // Update loading message
         showLoading(`Processing ${segments ? segments.length : 0} road segments...`);
-
+        
         // If the function returns segments directly
         if (segments && segments.length > 0) {
             roadSegments = segments;
             console.log(`Fetched ${segments.length} road segments from OpenStreetMap`);
         }
-
+        
         // Display the road segments on the map
         if (typeof window.displayRoadSegments === 'function') {
             window.displayRoadSegments();
@@ -1333,24 +1107,24 @@ async function fetchRoadSegments(latitude, longitude, radius) {
 
         // Update step indicator
         updateStepStatus(3, 'complete');
-
+        
         // Update next step as pending
         updateStepStatus(4, 'pending');
-
+        
         // Hide loading indicator
         hideLoading();
-
+        
         return segments;
     } catch (error) {
         console.error("Error loading road segments:", error);
         showError(`Error loading road segments: ${error.message}`);
-
+        
         // Update step indicator to show failure
         updateStepStatus(3, 'inactive');
-
+        
         // Hide loading indicator
         hideLoading();
-
+        
         return [];
     }
 }
@@ -1409,7 +1183,7 @@ function isPointInPolygon(point, polygon) {
 function showMessage(message, type = 'info') {
     // First check for the messageContainer element
     let container = document.getElementById('messageContainer');
-
+    
     // If it doesn't exist, create it
     if (!container) {
         console.log('Message container not found, creating one');
@@ -1420,14 +1194,14 @@ function showMessage(message, type = 'info') {
         container.style.maxWidth = '350px';
         document.body.appendChild(container);
     }
-
+    
     // Create the alert
     const alert = document.createElement('div');
     alert.className = `alert alert-${type} mt-2 shadow`;
     alert.innerHTML = message;
     alert.style.opacity = '0';
     alert.style.transition = 'opacity 0.3s ease-in-out';
-
+    
     // Add close button
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -1435,13 +1209,13 @@ function showMessage(message, type = 'info') {
     closeBtn.setAttribute('aria-label', 'Close');
     closeBtn.onclick = () => alert.remove();
     alert.prepend(closeBtn);
-
+    
     // Add to container
     container.appendChild(alert);
-
+    
     // Fade in
     setTimeout(() => alert.style.opacity = '1', 10);
-
+    
     // Remove after 5 seconds
     setTimeout(() => {
         alert.style.opacity = '0';
@@ -1471,13 +1245,13 @@ function toggleRoadDetection() {
     if (roadDetectionActive) {
         // Enable road crossing detection
         console.log("Enabling road crossing detection");
-
+        
         // Show loading while initializing
         showLoading('Initializing road crossing detection...');
-
+        
         // Update step indicator
         updateStepStatus(4, 'active');
-
+        
         if (crossingStatus) {
             crossingStatus.classList.remove('d-none');
             const statusText = document.getElementById('crossingStatusText');
@@ -1489,7 +1263,7 @@ function toggleRoadDetection() {
         } else {
             console.warn("Crossing status element not found in the DOM");
         }
-
+        
         if (toggleBtn) {
             toggleBtn.classList.replace('btn-outline-secondary', 'btn-secondary');
             toggleBtn.classList.add('btn-active');
@@ -1500,10 +1274,10 @@ function toggleRoadDetection() {
         // Load road segments if user location is available
         if (userMarker) {
             console.log("User location available, loading road segments for detection");
-
+            
             // Reset lastRoadCheckPosition to force immediate check
             lastRoadCheckPosition = null;
-
+            
             // Check if road segments are already loaded
             if (!roadSegments || roadSegments.length === 0) {
                 // If no road segments, prompt to load them first
@@ -1512,15 +1286,15 @@ function toggleRoadDetection() {
                 updateStepStatus(4, 'inactive');
                 hideLoading();
                 roadDetectionActive = false;
-
+                
                 if (toggleBtn) {
                     toggleBtn.classList.replace('btn-secondary', 'btn-outline-secondary');
                     toggleBtn.classList.remove('btn-active');
                 }
-
+                
                 return;
             }
-
+            
             // If we have a previous position, we can start checking immediately
             if (previousPosition) {
                 console.log("Previous position available - can start crossing detection");
@@ -1529,24 +1303,24 @@ function toggleRoadDetection() {
                 console.log("No previous position yet - will start crossing detection on next position update");
                 showMessage('Road crossing detection activated - waiting for movement', 'info');
             }
-
+            
             // Update step indicator to show all steps are complete
             updateStepStatus(4, 'complete');
         } else {
             console.warn("User location not available, can't load road segments");
             showMessage('Enable location tracking first to detect road crossings', 'warning');
-
+            
             // Reset the toggle since we can't use it yet
             roadDetectionActive = false;
             updateStepStatus(1, 'pending');
             updateStepStatus(4, 'inactive');
-
+            
             if (toggleBtn) {
                 toggleBtn.classList.replace('btn-secondary', 'btn-outline-secondary');
                 toggleBtn.classList.remove('btn-active');
             }
         }
-
+        
         hideLoading();
     } else {
         // Disable road crossing detection
@@ -1554,7 +1328,7 @@ function toggleRoadDetection() {
         if (crossingStatus) {
             crossingStatus.classList.add('d-none');
         }
-
+        
         if (toggleBtn) {
             toggleBtn.classList.replace('btn-secondary', 'btn-outline-secondary');
             toggleBtn.classList.remove('btn-active');
@@ -1569,7 +1343,7 @@ function toggleRoadDetection() {
 
         // Update step indicator
         updateStepStatus(4, 'inactive');
-
+        
         showMessage('Road crossing detection deactivated', 'info');
     }
     console.log(`=== ROAD DETECTION TOGGLE COMPLETE ===`);
@@ -1626,27 +1400,27 @@ function loadRoadsNearUser() {
         updateStepStatus(1, 'pending');
         return;
     }
-
+    
     // Highlight button while active
     const loadRoadsBtn = document.getElementById('loadRoadsBtn');
     if (loadRoadsBtn) {
         loadRoadsBtn.classList.add('btn-active');
     }
-
+    
     const position = userMarker.getLatLng();
     showMessage('Loading road segments within 1km...', 'info');
-
+    
     // Clear existing road segments
     if (window.roadLayers) {
         window.roadLayers.forEach(layer => layer.remove());
         window.roadLayers = [];
     }
-
+    
     // Make sure we have traffic light data first
     if (!window.allTrafficLights || window.allTrafficLights.length === 0) {
         showLoading('Loading traffic lights first...');
         updateStepStatus(2, 'pending');
-
+        
         loadTrafficLights().then(() => {
             // Once traffic lights are loaded, proceed with road segments
             fetchRoadSegmentsWithTrafficLights(position.lat, position.lng);
@@ -1672,16 +1446,16 @@ function loadRoadsNearUser() {
 function fetchRoadSegmentsWithTrafficLights(lat, lng) {
     console.log(`=== FETCHING ROAD SEGMENTS WITH TRAFFIC LIGHTS ===`);
     console.log(`Center: (${lat.toFixed(6)}, ${lng.toFixed(6)})`);
-
+    
     // Use a larger radius to ensure we capture all relevant roads
     const searchRadius = 2000; // 2km
     console.log(`Search radius: ${searchRadius}m`);
-
+    
     // Check if we have traffic light data
     if (!window.allTrafficLights || window.allTrafficLights.length === 0) {
         console.error("No traffic light data available - cannot find roads with traffic lights");
         showMessage("No traffic light data available - reloading traffic lights", "warning");
-
+        
         // Try to load traffic lights first
         return loadTrafficLights().then(() => {
             if (window.allTrafficLights && window.allTrafficLights.length > 0) {
@@ -1694,9 +1468,9 @@ function fetchRoadSegmentsWithTrafficLights(lat, lng) {
             }
         });
     }
-
+    
     console.log(`Using ${window.allTrafficLights.length} traffic lights to find relevant roads`);
-
+    
     // Use our fetchRoadSegments function which properly handles the call to window.loadRoadSegments
     return fetchRoadSegments(lat, lng, searchRadius)
         .then(segments => {
@@ -1705,21 +1479,21 @@ function fetchRoadSegmentsWithTrafficLights(lat, lng) {
                 showMessage("No road segments found in this area", "warning");
                 return null;
             }
-
+            
             console.log(`Loaded ${segments.length} road segments from API`);
-
+            
             // Make sure roadSegments is updated globally
             window.roadSegments = segments;
             roadSegments = segments;
-
+            
             // Log a sample of road segments for debugging
             if (segments.length > 0) {
                 console.log("Sample road segment:", segments[0]);
             }
-
+            
             // Highlight roads that have traffic lights nearby
             highlightRoadsWithTrafficLights(segments);
-
+            
             // The segments should already be displayed by fetchRoadSegments,
             // but we can add a fallback just in case
             if (roadLayers.length === 0) {
@@ -1729,7 +1503,7 @@ function fetchRoadSegmentsWithTrafficLights(lat, lng) {
             } else {
                 console.log(`Road layers created: ${roadLayers.length}`);
             }
-
+            
             console.log(`=== ROAD SEGMENTS FETCHING COMPLETE ===`);
             return segments;
         })
@@ -1746,16 +1520,16 @@ function highlightRoadsWithTrafficLights(segments) {
         console.warn("No traffic light data available for highlighting roads");
         return;
     }
-
+    
     let roadsWithLightsCount = 0;
-
+    
     // Iterate through road segments
     for (const layer of roadLayers) {
         if (!layer.getLatLngs) continue;
-
+        
         const coords = layer.getLatLngs();
         if (!coords || coords.length < 2) continue;
-
+        
         // Check if any traffic light is near this road segment
         let hasNearbyTrafficLight = false;
         for (const light of window.allTrafficLights) {
@@ -1765,13 +1539,13 @@ function highlightRoadsWithTrafficLights(segments) {
                 coords[0].lat, coords[0].lng,
                 coords[1].lat, coords[1].lng
             );
-
+            
             if (distanceToSegment <= 30) { // 30 meters threshold
                 hasNearbyTrafficLight = true;
                 break;
             }
         }
-
+        
         // Highlight roads with traffic lights
         if (hasNearbyTrafficLight) {
             layer.setStyle({
@@ -1789,7 +1563,7 @@ function highlightRoadsWithTrafficLights(segments) {
             });
         }
     }
-
+    
     console.log(`Highlighted ${roadsWithLightsCount} roads with nearby traffic lights`);
     showMessage(`Found ${roadsWithLightsCount} roads with traffic lights`, 'info');
 }
@@ -1800,163 +1574,41 @@ function displayRoadsManually(segments) {
         console.error("Map not initialized");
         return;
     }
-
+    
     console.log("Using fallback display function for", segments.length, "segments");
-
+    
     // Clear existing road layers
     if (window.roadLayers) {
         window.roadLayers.forEach(layer => layer.remove());
         window.roadLayers = [];
     }
-
+    
     window.roadLayers = [];
-
+    
     // Add each road segment to the map
     segments.forEach(segment => {
         if (!segment.coordinates || segment.coordinates.length < 2) {
             console.warn("Invalid segment coordinates:", segment);
             return;
         }
-
+        
         try {
             const polyline = L.polyline(segment.coordinates, { 
                 color: 'purple', 
                 weight: 3,
                 opacity: 0.8
             }).addTo(map);
-
+            
             // Add road name as popup if available
             if (segment.roadName) {
                 polyline.bindPopup(`<strong>${segment.roadName}</strong>`);
             }
-
+            
             window.roadLayers.push(polyline);
         } catch (e) {
             console.error("Error adding road segment to map:", e, segment);
         }
     });
-
+    
     console.log(`Displayed ${window.roadLayers.length} road segments on map`);
-}
-
-
-// Simulated walking - moves user in small increments to test jaywalking detection
-let simulationInterval = null;
-let simulationStep = 0;
-const simulationPaths = [
-    // Path that crosses a road without using traffic light
-    [
-        {lat: 1.3521, lng: 103.8198},
-        {lat: 1.3526, lng: 103.8201},
-        {lat: 1.3531, lng: 103.8204},
-        {lat: 1.3536, lng: 103.8207},
-        {lat: 1.3541, lng: 103.8210}
-    ],
-    // Path near Orchard Road
-    [
-        {lat: 1.3021, lng: 103.8350},
-        {lat: 1.3026, lng: 103.8355},
-        {lat: 1.3031, lng: 103.8360},
-        {lat: 1.3036, lng: 103.8365},
-        {lat: 1.3041, lng: 103.8370}
-    ]
-];
-let currentSimulationPath = 0;
-
-function startSimulatedWalking() {
-    if (simulationInterval) {
-        stopSimulatedWalking();
-        return;
-    }
-
-    showLoading('Starting simulation...');
-
-    // Make sure we have traffic lights and roads loaded
-    if (!window.trafficLightsLoaded) {
-        showMessage('Please load traffic lights first', 'warning');
-        loadTrafficLights().then(() => {
-            loadRoadsNearUser();
-            continueSimulation();
-        });
-    } else if (!window.roadSegmentsLoaded) {
-        showMessage('Please load roads first', 'warning');
-        loadRoadsNearUser().then(() => {
-            continueSimulation();
-        });
-    } else {
-        continueSimulation();
-    }
-}
-
-function continueSimulation() {
-    // Reset simulation
-    simulationStep = 0;
-
-    // Start simulation interval
-    simulationInterval = setInterval(() => {
-        const path = simulationPaths[currentSimulationPath];
-
-        if (simulationStep >= path.length) {
-            // End of path, stop or restart
-            simulationStep = 0;
-            currentSimulationPath = (currentSimulationPath + 1) % simulationPaths.length;
-            showMessage('Switching to next simulation path', 'info');
-        }
-
-        const position = path[simulationStep];
-        console.log(`Simulated position: ${position.lat}, ${position.lng}`);
-
-        // Update marker and trigger position update logic
-        updateUserMarker(position.lat, position.lng);
-
-        // Create fake position object similar to geolocation API
-        const fakePosition = {
-            coords: {
-                latitude: position.lat,
-                longitude: position.lng,
-                accuracy: 10,
-                heading: 90,
-                speed: 1.2
-            },
-            timestamp: Date.now()
-        };
-
-        // Process this position as if it came from geolocation API
-        handlePositionUpdate(fakePosition);
-
-        simulationStep++;
-    }, 2000); // Move every 2 seconds
-
-    hideLoading();
-    showMessage('Simulation started - walking along predefined path', 'info');
-
-    // Update button text
-    document.getElementById('startSimulationBtn').textContent = 'Stop Simulation';
-    document.getElementById('startSimulationBtn').classList.replace('btn-primary', 'btn-danger');
-}
-
-function stopSimulatedWalking() {
-    if (simulationInterval) {
-        clearInterval(simulationInterval);
-        simulationInterval = null;        showMessage('Simulation stopped', 'info');
-
-        // Reset button text
-        document.getElementById('startSimulationBtn').textContent = 'Start Simulation';
-        document.getElementById('startSimulationBtn').classList.replace('btn-danger', 'btn-primary');
-    }
-}
-
-// Function to set a manual location (for testing)
-function setManualLocation(lat, lon) {
-    // Stop any ongoing simulation
-    if (simulationInterval) {
-        stopSimulatedWalking();
-    }
-
-    showLoading('Setting manual location...');
-
-    // Continue with the existing manual location logic
-    continueWithManualLocation(lat, lon);
-
-    hideLoading();
 }
