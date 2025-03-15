@@ -457,7 +457,12 @@ async function handlePositionUpdate(position) {
                     const crossingResult = checkRoadCrossing(previousPosition, currentPosition);
 
                     if (crossingResult.crossed) {
-                        console.log("Road crossing detected!", crossingResult);
+                        console.log("=== ROAD CROSSING DETECTED ===");
+                        console.log("Road name:", crossingResult.roadName);
+                        console.log("Used traffic light:", crossingResult.usedTrafficLight);
+                        console.log("Current position:", currentPosition);
+                        console.log("Previous position:", previousPosition);
+                        console.log("Full crossing data:", crossingResult);
                         const statusText = crossingResult.usedTrafficLight ?
                             `Road crossed safely at ${crossingResult.roadName} using traffic light` :
                             `Warning: Jaywalking detected at ${crossingResult.roadName} without using traffic light`;

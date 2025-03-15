@@ -157,8 +157,9 @@ def create_app():
             crossed_road = data.get('crossed_road', False)
             used_traffic_light = data.get('used_traffic_light', False)
 
-            # If within range of traffic light and road was crossed without using it
-            is_jaywalking = min_distance <= 20 and crossed_road and not used_traffic_light
+            # If road crossed without using traffic light when one was nearby (within 50m)
+            is_jaywalking = min_distance <= 50 and crossed_road and not used_traffic_light
+            logger.info(f"Jaywalking check: distance={min_distance}m, crossed_road={crossed_road}, used_light={used_traffic_light}, is_jaywalking={is_jaywalking}")
 
             # Record incident if jaywalking detected
             if is_jaywalking:
