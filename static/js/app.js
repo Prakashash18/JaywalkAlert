@@ -991,7 +991,7 @@ function showNearbyTrafficLights() {
     // Get user position
     const userPos = userMarker.getLatLng();
 
-    // Clear any existing traffic light markers
+    //    // Clear any existing traffic light markers
     trafficLightMarkers.forEach(marker => marker.remove());
     trafficLightMarkers = [];
 
