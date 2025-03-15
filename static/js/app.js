@@ -1230,6 +1230,8 @@ function checkRoadCrossing(previousPosition, currentPosition) {
         console.log("Missing data for road crossing detection");
         return { crossed: false, usedTrafficLight: false, roadName: null };
     }
+    
+    let visualLines = [];
 
     console.log("Checking road crossing between:");
     console.log("Previous:", previousPosition);
