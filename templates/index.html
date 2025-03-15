@@ -58,6 +58,26 @@
                             Waiting for location permission...
                         </div>
 
+                        <!-- Mode Controls -->
+                        <div class="controls-container mb-3">
+                            <div class="btn-group mb-2" role="group" aria-label="Mode Selection">
+                                <input type="radio" class="btn-check" name="mode" id="liveMode" checked>
+                                <label class="btn btn-outline-primary" for="liveMode">Live Mode</label>
+                                <input type="radio" class="btn-check" name="mode" id="simulationMode">
+                                <label class="btn btn-outline-primary" for="simulationMode">Simulation Mode</label>
+                            </div>
+                            <div id="simulationControls" class="d-none mb-2">
+                                <div class="d-flex flex-column align-items-center" style="width: fit-content">
+                                    <button class="btn btn-secondary btn-sm mb-1" onclick="moveUser('up')"><i class="fas fa-arrow-up"></i></button>
+                                    <div class="d-flex justify-content-center">
+                                        <button class="btn btn-secondary btn-sm me-1" onclick="moveUser('left')"><i class="fas fa-arrow-left"></i></button>
+                                        <button class="btn btn-secondary btn-sm" onclick="moveUser('down')"><i class="fas fa-arrow-down"></i></button>
+                                        <button class="btn btn-secondary btn-sm ms-1" onclick="moveUser('right')"><i class="fas fa-arrow-right"></i></button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Map Container -->
                         <div class="map-container">
                             <div id="map"></div>
@@ -124,20 +144,6 @@
                         <div id="errorDisplay" class="alert alert-danger d-none">
                         </div>
                         <div class="align-items-center my-2">
-                            <div class="btn-group mb-2" role="group" aria-label="Mode Selection">
-                                <input type="radio" class="btn-check" name="mode" id="liveMode" checked>
-                                <label class="btn btn-outline-primary" for="liveMode">Live Mode</label>
-                                <input type="radio" class="btn-check" name="mode" id="simulationMode">
-                                <label class="btn btn-outline-primary" for="simulationMode">Simulation Mode</label>
-                            </div>
-                            <div id="simulationControls" class="d-none mb-2">
-                                <button class="btn btn-secondary btn-sm" onclick="moveUser('up')"><i class="fas fa-arrow-up"></i></button>
-                                <div class="btn-group">
-                                    <button class="btn btn-secondary btn-sm" onclick="moveUser('left')"><i class="fas fa-arrow-left"></i></button>
-                                    <button class="btn btn-secondary btn-sm" onclick="moveUser('down')"><i class="fas fa-arrow-down"></i></button>
-                                    <button class="btn btn-secondary btn-sm" onclick="moveUser('right')"><i class="fas fa-arrow-right"></i></button>
-                                </div>
-                            </div>
                             <button id="locationButton" class="btn btn-primary btn-sm" onclick="toggleLocationTracking()">
                                 <i class="fas fa-location-dot"></i> Track My Location
                             </button>
