@@ -1249,24 +1249,8 @@ function addRoadSegmentsToMap(segments) {
 //   return inside;
 // }
 
-// // Road crossing detection algorithm
-// function checkRoadCrossing(previousPosition, currentPosition) {
-//     if (!previousPosition || !currentPosition || !roadSegments || roadSegments.length === 0) {
-//         console.log("Missing data for road crossing detection");
-//         return { crossed: false, usedTrafficLight: false, roadName: null };
-//     }
-
-//     console.log("Checking road crossing between:");
-//     console.log("Previous:", previousPosition);
-//     console.log("Current:", currentPosition);
-
-//     // Create a line segment representing user movement
-//     const userPath = [
-//         [previousPosition.lat, previousPosition.lng],
-//         [currentPosition.lat, currentPosition.lng]
-//     ];
-
-//     // Variables to track results
+// Use checkRoadCrossing from road_crossing.js
+const checkRoadCrossing = window.checkRoadCrossing;
 //     let crossedRoad = false;
 //     let crossedRoadName = null;
 //     let crossedRoadSegment = null;
