@@ -1211,43 +1211,251 @@ function addRoadSegmentsToMap(segments) {
 }
 
 
-// Placeholder for road crossing detection logic - Replace with actual implementation
-function checkRoadCrossing(previousPosition, currentPosition) {
-    // Replace with your actual road crossing detection algorithm
-    // This is a placeholder, it always returns false
-    const crossed = false;
-    let usedTrafficLight = false;
-    let roadName = 'Unknown Road';
+// // Placeholder for road crossing detection logic - Replace with actual implementation
+// function checkRoadCrossing(previousPosition, currentPosition) {
+//     // Replace with your actual road crossing detection algorithm
+//     // This is a placeholder, it always returns false
+//     const crossed = false;
+//     let usedTrafficLight = false;
+//     let roadName = 'Unknown Road';
 
-    // Simulate checking for crossing and traffic light usage
-    for (let i = 0; i < roadSegments.length; i++) {
-        const segment = roadSegments[i];
-        if (isPointInPolygon(currentPosition, segment.coordinates)) {
-            crossed = true;
-            roadName = segment.name;
-            // Simulate checking if a traffic light was used
-            usedTrafficLight = Math.random() < 0.5; // 50% chance of using a traffic light
-            break;
+//     // Simulate checking for crossing and traffic light usage
+//     for (let i = 0; i < roadSegments.length; i++) {
+//         const segment = roadSegments[i];
+//         if (isPointInPolygon(currentPosition, segment.coordinates)) {
+//             crossed = true;
+//             roadName = segment.name;
+//             // Simulate checking if a traffic light was used
+//             usedTrafficLight = Math.random() < 0.5; // 50% chance of using a traffic light
+//             break;
+//         }
+//     }
+
+//     return { crossed, usedTrafficLight, roadName };
+
+// }
+
+// // Helper function to check if a point is inside a polygon
+// function isPointInPolygon(point, polygon) {
+//   // Ray casting algorithm to check point in polygon
+//   let inside = false;
+//   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+//     const xi = polygon[i].lng, yi = polygon[i].lat;
+//     const xj = polygon[j].lng, yj = polygon[j].lat;
+//     const intersect = ((yi > point.lng) != (yj > point.lng))
+//       && (point.lat < (xj - xi) * (point.lng - yi) / (yj - yi) + xi);
+//     if (intersect) inside = !inside;
+//   }
+//   return inside;
+// }
+
+// Road crossing detection algorithm
+function checkRoadCrossing(previousPosition, currentPosition) {
+    if (!previousPosition || !currentPosition || !roadSegments || roadSegments.length === 0) {
+        console.log("Missing data for road crossing detection");
+        return { crossed: false, usedTrafficLight: false, roadName: null };
+    }
+
+    console.log("Checking road crossing between:");
+    console.log("Previous:", previousPosition);
+    console.log("Current:", currentPosition);
+
+    // Create a line segment representing user movement
+    const userPath = [
+        [previousPosition.lat, previousPosition.lng],
+        [currentPosition.lat, currentPosition.lng]
+    ];
+
+    // Variables to track results
+    let crossedRoad = false;
+    let crossedRoadName = null;
+    let crossedRoadSegment = null;
+    let minDistToTrafficLight = Infinity;
+    let nearestTrafficLight = null;
+
+    // Check each road segment for intersection
+    for (const segment of roadSegments) {
+        if (!segment.coordinates || segment.coordinates.length < 2) continue;
+
+        // Check each segment of the road (roads can have multiple segments)
+        for (let i = 0; i < segment.coordinates.length - 1; i++) {
+            const roadSegmentStart = segment.coordinates[i];
+            const roadSegmentEnd = segment.coordinates[i + 1];
+
+            // Check if user path intersects this road segment
+            if (doLineSegmentsIntersect(
+                previousPosition.lat, previousPosition.lng,
+                currentPosition.lat, currentPosition.lng,
+                roadSegmentStart.lat, roadSegmentStart.lng,
+                roadSegmentEnd.lat, roadSegmentEnd.lng
+            )) {
+                crossedRoad = true;
+                crossedRoadName = segment.name || segment.roadName || "Unknown Road";
+                crossedRoadSegment = [roadSegmentStart, roadSegmentEnd];
+                break;
+            }
+        }
+
+        if (crossedRoad) break;
+    }
+
+    // If no road was crossed, return early
+    if (!crossedRoad) {
+        return { crossed: false, usedTrafficLight: false, roadName: null };
+    }
+
+    // Now check if the user used a traffic light to cross
+    // We'll check if the crossing point is close to a traffic light
+    let usedTrafficLight = false;
+
+    // Only check for traffic lights if we crossed a road
+    if (crossedRoad && window.allTrafficLights && window.allTrafficLights.length > 0) {
+        // Find the approximate crossing point
+        const crossingPoint = findIntersectionPoint(
+            previousPosition.lat, previousPosition.lng,
+            currentPosition.lat, currentPosition.lng,
+            crossedRoadSegment[0].lat, crossedRoadSegment[0].lng,
+            crossedRoadSegment[1].lat, crossedRoadSegment[1].lng
+        );
+
+        if (crossingPoint) {
+            // Check if any traffic light is close to the crossing point
+            for (const light of window.allTrafficLights) {
+                const distToLight = calculateDistance(
+                    crossingPoint.lat, crossingPoint.lng,
+                    light.lat, light.lon
+                );
+
+                if (distToLight < minDistToTrafficLight) {
+                    minDistToTrafficLight = distToLight;
+                    nearestTrafficLight = light;
+                }
+            }
+
+            // If a traffic light is within 30 meters of the crossing point,
+            // we'll consider that the user used it
+            const TRAFFIC_LIGHT_THRESHOLD = 30; // meters
+            usedTrafficLight = minDistToTrafficLight <= TRAFFIC_LIGHT_THRESHOLD;
         }
     }
 
-    return { crossed, usedTrafficLight, roadName };
+    console.log(`Road crossing detected: ${crossedRoadName}`);
+    console.log(`Distance to nearest traffic light: ${minDistToTrafficLight.toFixed(2)}m`);
+    console.log(`Used traffic light: ${usedTrafficLight}`);
 
+    return {
+        crossed: crossedRoad,
+        usedTrafficLight: usedTrafficLight,
+        roadName: crossedRoadName,
+        nearestTrafficLight: nearestTrafficLight,
+        distanceToLight: minDistToTrafficLight
+    };
 }
 
-// Helper function to check if a point is inside a polygon
-function isPointInPolygon(point, polygon) {
-  // Ray casting algorithm to check point in polygon
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const xi = polygon[i].lng, yi = polygon[i].lat;
-    const xj = polygon[j].lng, yj = polygon[j].lat;
-    const intersect = ((yi > point.lng) != (yj > point.lng))
-      && (point.lat < (xj - xi) * (point.lng - yi) / (yj - yi) + xi);
-    if (intersect) inside = !inside;
-  }
-  return inside;
+// Helper function to check if two line segments intersect
+function doLineSegmentsIntersect(p1x, p1y, p2x, p2y, p3x, p3y, p4x, p4y) {
+    // Calculate the direction of the lines
+    const d1x = p2x - p1x;
+    const d1y = p2y - p1y;
+    const d2x = p4x - p3x;
+    const d2y = p4y - p3y;
+
+    // Calculate the determinant
+    const det = d1x * d2y - d1y * d2x;
+
+    // If det is zero, lines are parallel
+    if (Math.abs(det) < 0.0001) return false;
+
+    // Calculate the parameters t and u
+    const t = ((p3x - p1x) * d2y - (p3y - p1y) * d2x) / det;
+    const u = ((p3x - p1x) * d1y - (p3y - p1y) * d1x) / det;
+
+    // Check if intersection is within both line segments
+    return (t >= 0 && t <= 1 && u >= 0 && u <= 1);
 }
+
+// Helper function to find the intersection point of two line segments
+function findIntersectionPoint(p1x, p1y, p2x, p2y, p3x, p3y, p4x, p4y) {
+    // Calculate the direction of the lines
+    const d1x = p2x - p1x;
+    const d1y = p2y - p1y;
+    const d2x = p4x - p3x;
+    const d2y = p4y - p3y;
+
+    // Calculate the determinant
+    const det = d1x * d2y - d1y * d2x;
+
+    // If det is zero, lines are parallel
+    if (Math.abs(det) < 0.0001) return null;
+
+    // Calculate the parameters t and u
+    const t = ((p3x - p1x) * d2y - (p3y - p1y) * d2x) / det;
+
+    // Calculate the intersection point
+    return {
+        lat: p1x + t * d1x,
+        lng: p1y + t * d1y
+    };
+}
+
+// Helper function to calculate distance to a line segment
+function distanceToLineSegment(px, py, x1, y1, x2, y2) {
+    const A = px - x1;
+    const B = py - y1;
+    const C = x2 - x1;
+    const D = y2 - y1;
+
+    const dot = A * C + B * D;
+    const lenSq = C * C + D * D;
+    let param = -1;
+
+    if (lenSq !== 0) {
+        param = dot / lenSq;
+    }
+
+    let xx, yy;
+
+    if (param < 0) {
+        xx = x1;
+        yy = y1;
+    } else if (param > 1) {
+        xx = x2;
+        yy = y2;
+    } else {
+        xx = x1 + param * C;
+        yy = y1 + param * D;
+    }
+
+    const dx = px - xx;
+    const dy = py - yy;
+
+    // Convert to meters using the haversine formula
+    return calculateDistance(px, py, xx, yy);
+}
+
+// Visualization helper function to show the crossing point
+function visualizeCrossing(crossingPoint, usedTrafficLight) {
+    // Remove any previous crossing markers
+    if (window.crossingMarker) {
+        window.crossingMarker.remove();
+    }
+
+    // Add a new marker at the crossing point
+    window.crossingMarker = L.circleMarker([crossingPoint.lat, crossingPoint.lng], {
+        radius: 8,
+        color: usedTrafficLight ? 'green' : 'red',
+        fillColor: usedTrafficLight ? 'green' : 'red',
+        fillOpacity: 0.8,
+        weight: 2
+    }).addTo(map);
+
+    // Add a popup to show details
+    window.crossingMarker.bindPopup(
+        `<strong>${usedTrafficLight ? 'Safe Crossing' : 'Jaywalking'}</strong><br>` +
+        `${usedTrafficLight ? 'Traffic light used' : 'No traffic light used'}`
+    ).openPopup();
+}
+
 
 
 function showMessage(message, type = 'info') {
