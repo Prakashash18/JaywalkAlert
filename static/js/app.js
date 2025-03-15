@@ -889,7 +889,9 @@ function continueWithManualLocation(lat, lon) {
         },
         body: JSON.stringify({
             latitude: lat,
-            longitude: lon
+            longitude: lon,
+            crossed_road: crossingResult?.crossed || false,
+            used_traffic_light: crossingResult?.usedTrafficLight || false
         }),
     })
     .then(response => {

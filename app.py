@@ -26,17 +26,17 @@ def send_email_alert(recipient_email, lat, lon):
         smtp_port = int(os.environ.get('SMTP_PORT', 587))
         smtp_username = os.environ.get('SMTP_USERNAME', '')
         smtp_password = os.environ.get('SMTP_PASSWORD', '')
-        
+
         if not smtp_username or not smtp_password:
             logger.error("SMTP credentials not configured")
             return False
-            
+
         # Create message
         msg = MIMEMultipart()
         msg['From'] = smtp_username
         msg['To'] = recipient_email
         msg['Subject'] = 'Jaywalking Alert'
-        
+
         # Create message body with map link
         map_link = f"https://www.google.com/maps?q={lat},{lon}"
         body = f"""
@@ -50,16 +50,16 @@ def send_email_alert(recipient_email, lat, lon):
         </body>
         </html>
         """
-        
+
         msg.attach(MIMEText(body, 'html'))
-        
+
         # Connect to server and send email
         server = smtplib.SMTP(smtp_server, smtp_port)
         server.starttls()
         server.login(smtp_username, smtp_password)
         server.send_message(msg)
         server.quit()
-        
+
         logger.info(f"Email alert sent to {recipient_email}")
         return True
     except Exception as e:
@@ -153,11 +153,15 @@ def create_app():
             min_distance = distances[min_distance_idx]
             nearest_light_id = traffic_lights_gdf.iloc[min_distance_idx]['id']
 
-            # Consider only cases where road was actually crossed
-            is_jaywalking = min_distance <= 20 and data.get('crossed_road', False)
+            # Get road crossing data
+            crossed_road = data.get('crossed_road', False)
+            used_traffic_light = data.get('used_traffic_light', False)
 
-            # If road was crossed without using traffic light, record as jaywalking
-            if is_jaywalking and not data.get('used_traffic_light', False):
+            # If within range of traffic light and road was crossed without using it
+            is_jaywalking = min_distance <= 20 and crossed_road and not used_traffic_light
+
+            # Record incident if jaywalking detected
+            if is_jaywalking:
                 incident = JaywalkingIncident(
                     latitude=user_lat,
                     longitude=user_lon,
@@ -166,7 +170,7 @@ def create_app():
                 )
                 db.session.add(incident)
                 db.session.commit()
-                
+
                 # Send email alert if enabled
                 if session.get('enable_email_alerts') and session.get('user_email'):
                     send_email_alert(
@@ -194,7 +198,7 @@ def create_app():
         try:
             # Load all traffic lights from the database
             traffic_lights = TrafficLight.query.all()
-            
+
             # Ensure all values are native Python types to avoid serialization issues
             result = []
             for light in traffic_lights:
@@ -208,13 +212,13 @@ def create_app():
                 except (ValueError, TypeError) as e:
                     logger.warning(f"Skipping traffic light {light.id}: {str(e)}")
                     continue
-            
+
             logger.info(f"Successfully retrieved {len(result)} traffic lights")
             return jsonify(result)
         except Exception as e:
             logger.error(f"Error fetching traffic lights: {str(e)}")
             return jsonify({'error': f'Failed to fetch traffic lights: {str(e)}'}), 500
-            
+
     @app.route('/save_settings', methods=['POST'])
     def save_settings():
         """Save user email notification settings."""
@@ -222,16 +226,16 @@ def create_app():
             data = request.get_json()
             email = data.get('email')
             enable_alerts = data.get('enableAlerts', False)
-            
+
             if not email:
                 return jsonify({'error': 'Email address is required'}), 400
-            
+
             # Import model here to avoid circular imports
             from models import UserSettings
-            
+
             # Check if settings already exist
             settings = UserSettings.query.filter_by(email=email).first()
-            
+
             if settings:
                 # Update existing settings
                 settings.enable_email_alerts = enable_alerts
@@ -242,35 +246,35 @@ def create_app():
                     enable_email_alerts=enable_alerts
                 )
                 db.session.add(settings)
-                
+
             db.session.commit()
-            
+
             # Store in session for current user
             session['user_email'] = email
             session['enable_email_alerts'] = enable_alerts
-            
+
             return jsonify({'success': True, 'message': 'Settings saved successfully'})
-            
+
         except Exception as e:
             logger.error(f"Error saving settings: {str(e)}")
             return jsonify({'error': f'Failed to save settings: {str(e)}'}), 500
-            
+
     @app.route('/get_settings', methods=['GET'])
     def get_settings():
         """Get user email notification settings."""
         try:
             # Check if we have settings in session
             email = session.get('user_email')
-            
+
             if email:
                 return jsonify({
                     'email': email, 
                     'enableAlerts': session.get('enable_email_alerts', False)
                 })
-            
+
             # No settings found
             return jsonify({'email': '', 'enableAlerts': False})
-            
+
         except Exception as e:
             logger.error(f"Error getting settings: {str(e)}")
             return jsonify({'error': f'Failed to get settings: {str(e)}'}), 500
@@ -319,7 +323,7 @@ def create_app():
             # Record the incident - trust the frontend's determination
             # Frontend is already doing the check if traffic light was used
             from models import RoadCrossingIncident
-            
+
             incident = RoadCrossingIncident(
                 latitude=user_lat,
                 longitude=user_lon,
@@ -330,7 +334,7 @@ def create_app():
             )
             db.session.add(incident)
             db.session.commit()
-            
+
             # Only send email alert for actual jaywalking (not using traffic light)
             email_alert_sent = False
             if not used_traffic_light and session.get('enable_email_alerts') and session.get('user_email'):
