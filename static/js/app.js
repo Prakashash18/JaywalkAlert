@@ -1282,25 +1282,41 @@ function checkRoadCrossing(previousPosition, currentPosition) {
             const roadSegmentStart = segment.coordinates[i];
             const roadSegmentEnd = segment.coordinates[i + 1];
 
-            // Draw debug lines for visualization
-            const userPathLine = L.polyline([
-                [previousPosition.lat, previousPosition.lng],
-                [currentPosition.lat, currentPosition.lng]
-            ], {
-                color: 'blue',
-                weight: 3,
-                dashArray: '5, 10',
-                opacity: 0.8
-            }).addTo(map);
+            // Validate coordinates before creating polylines
+            if (previousPosition && currentPosition && 
+                previousPosition.lat && previousPosition.lng && 
+                currentPosition.lat && currentPosition.lng) {
+                
+                const userPathLine = L.polyline([
+                    [previousPosition.lat, previousPosition.lng],
+                    [currentPosition.lat, currentPosition.lng]
+                ], {
+                    color: 'blue',
+                    weight: 3,
+                    dashArray: '5, 10',
+                    opacity: 0.8
+                }).addTo(map);
 
-            const roadSegmentLine = L.polyline([
-                [roadSegmentStart.lat, roadSegmentStart.lng],
-                [roadSegmentEnd.lat, roadSegmentEnd.lng]
-            ], {
-                color: 'red',
-                weight: 3,
-                opacity: 0.8
-            }).addTo(map);
+                window.debugLines = window.debugLines || [];
+                window.debugLines.push(userPathLine);
+            }
+
+            if (roadSegmentStart && roadSegmentEnd && 
+                roadSegmentStart.lat && roadSegmentStart.lng && 
+                roadSegmentEnd.lat && roadSegmentEnd.lng) {
+                
+                const roadSegmentLine = L.polyline([
+                    [roadSegmentStart.lat, roadSegmentStart.lng],
+                    [roadSegmentEnd.lat, roadSegmentEnd.lng]
+                ], {
+                    color: 'red',
+                    weight: 3,
+                    opacity: 0.8
+                }).addTo(map);
+
+                window.debugLines = window.debugLines || [];
+                window.debugLines.push(roadSegmentLine);
+            }
 
             // Store lines for cleanup
             window.debugLines = window.debugLines || [];
