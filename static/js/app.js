@@ -986,7 +986,7 @@ function showNearbyTrafficLights() {
     // Make sure we have user location and traffic lights data
     if (!userMarker || !window.allTrafficLights) {
         return;
-    }    }
+    }
 
     // Get user position
     const userPos = userMarker.getLatLng();
