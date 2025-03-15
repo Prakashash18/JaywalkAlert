@@ -14,18 +14,18 @@ let simulationStepSize = 0.0001; // Roughly 10 meters at equator
 // Simulation mode functions
 function moveUser(direction) {
     if (!userMarker || !isSimulationMode) return;
-    
+
     const currentPos = userMarker.getLatLng();
     let newLat = currentPos.lat;
     let newLng = currentPos.lng;
-    
+
     switch(direction) {
         case 'up': newLat += simulationStepSize; break;
         case 'down': newLat -= simulationStepSize; break;
         case 'left': newLng -= simulationStepSize; break;
         case 'right': newLng += simulationStepSize; break;
     }
-    
+
     // Create a simulated position object
     const simulatedPosition = {
         coords: {
@@ -35,7 +35,7 @@ function moveUser(direction) {
         },
         timestamp: Date.now()
     };
-    
+
     // Use the regular position handler
     handlePositionUpdate(simulatedPosition);
 }
@@ -45,11 +45,11 @@ document.addEventListener('DOMContentLoaded', function() {
     const liveMode = document.getElementById('liveMode');
     const simMode = document.getElementById('simulationMode');
     const simControls = document.getElementById('simulationControls');
-    
+
     function handleModeChange() {
         isSimulationMode = simMode.checked;
         simControls.classList.toggle('d-none', !isSimulationMode);
-        
+
         if (isSimulationMode) {
             if (locationWatchId) {
                 navigator.geolocation.clearWatch(locationWatchId);
@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', function() {
             startLocationTracking();
         }
     }
-    
+
     liveMode.addEventListener('change', handleModeChange);
     simMode.addEventListener('change', handleModeChange);
 });
@@ -986,7 +986,7 @@ function showNearbyTrafficLights() {
     // Make sure we have user location and traffic lights data
     if (!userMarker || !window.allTrafficLights) {
         return;
-    }
+    }    }
 
     // Get user position
     const userPos = userMarker.getLatLng();
@@ -1083,10 +1083,16 @@ function updatePosition(position) {
         const currentLatLng = L.latLng(latitude, longitude);
         const markerLatLng = userMarker.getLatLng();
         const distance = currentLatLng.distanceTo(markerLatLng);
-        
+
         if (distance >= 10) { // 10 meters threshold
             previousPosition = markerLatLng;
             console.log(`Moved ${distance.toFixed(2)}m - updating previous position`);
+
+            // Clear any existing debug lines
+            if (window.debugLines) {
+                window.debugLines.forEach(line => line.remove());
+                window.debugLines = [];
+            }
         }
     }
 
@@ -1293,7 +1299,7 @@ function checkRoadCrossing(previousPosition, currentPosition) {
             if (previousPosition && currentPosition && 
                 previousPosition.lat && previousPosition.lng && 
                 currentPosition.lat && currentPosition.lng) {
-                
+
                 const userPathLine = L.polyline([
                     [previousPosition.lat, previousPosition.lng],
                     [currentPosition.lat, currentPosition.lng]
@@ -1311,7 +1317,7 @@ function checkRoadCrossing(previousPosition, currentPosition) {
             if (roadSegmentStart && roadSegmentEnd && 
                 roadSegmentStart.lat && roadSegmentStart.lng && 
                 roadSegmentEnd.lat && roadSegmentEnd.lng) {
-                
+
                 const roadSegmentLine = L.polyline([
                     [roadSegmentStart.lat, roadSegmentStart.lng],
                     [roadSegmentEnd.lat, roadSegmentEnd.lng]
