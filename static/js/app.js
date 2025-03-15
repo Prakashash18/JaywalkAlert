@@ -1256,20 +1256,96 @@ function checkRoadCrossing(previousPosition, currentPosition) {
         return { crossed: false, usedTrafficLight: false, roadName: null };
     }
 
-    console.log("Checking road crossing between:");
-    console.log("Previous:", previousPosition);
-    console.log("Current:", currentPosition);
-
-    // Create a line segment representing user movement
-    const userPath = [
-        [previousPosition.lat, previousPosition.lng],
-        [currentPosition.lat, currentPosition.lng]
-    ];
+    console.log("=== START ROAD CROSSING CHECK ===");
+    console.log("Previous position:", previousPosition);
+    console.log("Current position:", currentPosition);
 
     // Variables to track results
     let crossedRoad = false;
     let crossedRoadName = null;
     let crossedRoadSegment = null;
+    let minDistToTrafficLight = Infinity;
+    let nearestTrafficLight = null;
+    let crossingPoint = null;
+
+    // Check each road segment for intersection
+    for (const segment of roadSegments) {
+        for (let i = 0; i < segment.coordinates.length - 1; i++) {
+            const roadSegmentStart = segment.coordinates[i];
+            const roadSegmentEnd = segment.coordinates[i + 1];
+
+            console.log(`Checking road segment: ${segment.roadName || 'Unknown Road'}`);
+            console.log(`Segment coordinates: ${roadSegmentStart} to ${roadSegmentEnd}`);
+
+            // Check if user path intersects with road segment
+            if (doLineSegmentsIntersect(
+                previousPosition.lat, previousPosition.lng,
+                currentPosition.lat, currentPosition.lng,
+                roadSegmentStart[0], roadSegmentStart[1],
+                roadSegmentEnd[0], roadSegmentEnd[1]
+            )) {
+                crossedRoad = true;
+                crossedRoadName = segment.roadName || "Unknown Road";
+                crossedRoadSegment = [roadSegmentStart, roadSegmentEnd];
+                
+                // Calculate crossing point
+                crossingPoint = findIntersectionPoint(
+                    previousPosition.lat, previousPosition.lng,
+                    currentPosition.lat, currentPosition.lng,
+                    roadSegmentStart[0], roadSegmentStart[1],
+                    roadSegmentEnd[0], roadSegmentEnd[1]
+                );
+                
+                console.log(`Road crossing detected at ${crossedRoadName}`);
+                console.log(`Crossing point:`, crossingPoint);
+                break;
+            }
+        }
+        if (crossedRoad) break;
+    }
+
+    // If no road was crossed, return early
+    if (!crossedRoad) {
+        console.log("No road crossing detected");
+        return { crossed: false, usedTrafficLight: false, roadName: null };
+    }
+
+    // Check for nearby traffic lights if we crossed a road
+    let usedTrafficLight = false;
+    if (crossingPoint && window.allTrafficLights && window.allTrafficLights.length > 0) {
+        console.log("Checking nearby traffic lights...");
+        
+        for (const light of window.allTrafficLights) {
+            const distToLight = calculateDistance(
+                crossingPoint[0], crossingPoint[1],
+                light.lat, light.lng
+            );
+
+            console.log(`Distance to traffic light ${light.id}: ${distToLight.toFixed(2)}m`);
+
+            if (distToLight < minDistToTrafficLight) {
+                minDistToTrafficLight = distToLight;
+                nearestTrafficLight = light;
+            }
+        }
+
+        // Consider traffic light used if within 10 meters
+        const TRAFFIC_LIGHT_THRESHOLD = 10; // meters
+        usedTrafficLight = minDistToTrafficLight <= TRAFFIC_LIGHT_THRESHOLD;
+        
+        console.log(`Nearest traffic light: ${minDistToTrafficLight.toFixed(2)}m away`);
+        console.log(`Traffic light used: ${usedTrafficLight}`);
+    }
+
+    console.log("=== END ROAD CROSSING CHECK ===");
+
+    return {
+        crossed: crossedRoad,
+        usedTrafficLight: usedTrafficLight,
+        roadName: crossedRoadName,
+        nearestTrafficLight: nearestTrafficLight,
+        distanceToLight: minDistToTrafficLight
+    };
     let minDistToTrafficLight = Infinity;
     let nearestTrafficLight = null;
 
