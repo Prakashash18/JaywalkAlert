@@ -1247,6 +1247,7 @@ function checkRoadCrossing(previousPosition, currentPosition) {
     let crossedRoadSegment = null;
     let minDistToTrafficLight = Infinity;
     let nearestTrafficLight = null;
+    let visualLines = [];
 
     // Check each road segment for intersection
     for (const segment of roadSegments) {
@@ -1273,7 +1274,6 @@ function checkRoadCrossing(previousPosition, currentPosition) {
                 }).addTo(map);
 
                 window.debugLines = window.debugLines || [];
-                let visualLines = [];
                 visualLines.push(userPathLine);
             }
 
