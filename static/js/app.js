@@ -8,6 +8,67 @@ let consentGranted = false;
 let polyline;
 let previousPosition = null;
 let roadDetectionActive = false;
+let isSimulationMode = false;
+let simulationStepSize = 0.0001; // Roughly 10 meters at equator
+
+// Simulation mode functions
+function moveUser(direction) {
+    if (!userMarker || !isSimulationMode) return;
+    
+    const currentPos = userMarker.getLatLng();
+    let newLat = currentPos.lat;
+    let newLng = currentPos.lng;
+    
+    switch(direction) {
+        case 'up': newLat += simulationStepSize; break;
+        case 'down': newLat -= simulationStepSize; break;
+        case 'left': newLng -= simulationStepSize; break;
+        case 'right': newLng += simulationStepSize; break;
+    }
+    
+    // Create a simulated position object
+    const simulatedPosition = {
+        coords: {
+            latitude: newLat,
+            longitude: newLng,
+            accuracy: 10
+        },
+        timestamp: Date.now()
+    };
+    
+    // Use the regular position handler
+    handlePositionUpdate(simulatedPosition);
+}
+
+// Mode switching handler
+document.addEventListener('DOMContentLoaded', function() {
+    const liveMode = document.getElementById('liveMode');
+    const simMode = document.getElementById('simulationMode');
+    const simControls = document.getElementById('simulationControls');
+    
+    function handleModeChange() {
+        isSimulationMode = simMode.checked;
+        simControls.classList.toggle('d-none', !isSimulationMode);
+        
+        if (isSimulationMode) {
+            if (locationWatchId) {
+                navigator.geolocation.clearWatch(locationWatchId);
+                locationWatchId = null;
+            }
+            // Get initial position once
+            navigator.geolocation.getCurrentPosition(
+                handlePositionUpdate,
+                handleLocationError,
+                highAccuracyOptions
+            );
+        } else {
+            startLocationTracking();
+        }
+    }
+    
+    liveMode.addEventListener('change', handleModeChange);
+    simMode.addEventListener('change', handleModeChange);
+});
 // Share roadSegments with road_crossing.js
 var roadSegments = []; // Array to store road segments
 // Declare roadLayers only if not already declared
