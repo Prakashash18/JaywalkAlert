@@ -153,11 +153,11 @@ def create_app():
             min_distance = distances[min_distance_idx]
             nearest_light_id = traffic_lights_gdf.iloc[min_distance_idx]['id']
 
-            # Check if within buffer distance (20 meters)
-            is_jaywalking = min_distance <= 20
+            # Consider only cases where road was actually crossed
+            is_jaywalking = min_distance <= 20 and data.get('crossed_road', False)
 
-            # If jaywalking detected, record the incident
-            if is_jaywalking:
+            # If road was crossed without using traffic light, record as jaywalking
+            if is_jaywalking and not data.get('used_traffic_light', False):
                 incident = JaywalkingIncident(
                     latitude=user_lat,
                     longitude=user_lon,
