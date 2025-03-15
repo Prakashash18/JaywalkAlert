@@ -229,34 +229,62 @@ function checkRoadCrossing(previousPosition, currentPosition) {
     let usedTrafficLight = false;
     let intersectionsChecked = 0;
 
+    // Clear previous debug lines
+    if (window.debugLines) {
+        window.debugLines.forEach(line => line.remove());
+    }
+    window.debugLines = [];
+
+    // Draw user movement path
+    const userMovementLine = L.polyline([
+        [previousPosition.lat, previousPosition.lng],
+        [currentPosition.lat, currentPosition.lng]
+    ], {
+        color: 'blue',
+        weight: 3,
+        opacity: 0.7,
+        dashArray: '5, 10'
+    }).addTo(map);
+    window.debugLines.push(userMovementLine);
+
+
     // Check each road segment
     for (const segment of roadSegments) {
         if (!segment.coordinates || segment.coordinates.length < 2) continue;
 
         // Create line segments for each road segment part
         for (let i = 0; i < segment.coordinates.length - 1; i++) {
-            const roadSegmentLine = {
-                start: segment.coordinates[i],
-                end: segment.coordinates[i + 1]
-            };
+            const roadSegmentStart = segment.coordinates[i];
+            const roadSegmentEnd = segment.coordinates[i + 1];
+
+            //Draw road segment being checked
+            const roadSegmentLine = L.polyline([
+                roadSegmentStart,
+                roadSegmentEnd
+            ], {
+                color: 'red',
+                weight: 2,
+                opacity: 0.5
+            }).addTo(map);
+            window.debugLines.push(roadSegmentLine);
 
             // Check if user path intersects with road segment
             if (doLineSegmentsIntersect(
-                userPath.start[0], userPath.start[1],
-                userPath.end[0], userPath.end[1],
-                roadSegmentLine.start[0], roadSegmentLine.start[1],
-                roadSegmentLine.end[0], roadSegmentLine.end[1]
+                previousPosition.lat, previousPosition.lng,
+                currentPosition.lat, currentPosition.lng,
+                roadSegmentStart[0], roadSegmentStart[1],
+                roadSegmentEnd[0], roadSegmentEnd[1]
             )) {
                 crossed = true;
-                roadName = segment.name || 'Unknown Road';
+                roadName = segment.roadName || 'Unknown Road';
                 console.log(`Road crossing detected at ${roadName}`);
 
                 // Check if any traffic light is nearby (within 50m of crossing point)
                 const intersectionPoint = findIntersectionPoint(
-                    userPath.start[0], userPath.start[1],
-                    userPath.end[0], userPath.end[1],
-                    roadSegmentLine.start[0], roadSegmentLine.start[1],
-                    roadSegmentLine.end[0], roadSegmentLine.end[1]
+                    previousPosition.lat, previousPosition.lng,
+                    currentPosition.lat, currentPosition.lng,
+                    roadSegmentStart[0], roadSegmentStart[1],
+                    roadSegmentEnd[0], roadSegmentEnd[1]
                 );
 
                 if (intersectionPoint) {
@@ -288,11 +316,19 @@ function checkRoadCrossing(previousPosition, currentPosition) {
                         }
                     }
                 }
-                return { crossed, usedTrafficLight, roadName };
+                break; //Exit after first intersection found
             }
             intersectionsChecked++;
         }
     }
+
+    // Remove debug lines after 2 seconds
+    setTimeout(() => {
+        if (window.debugLines) {
+            window.debugLines.forEach(line => line.remove());
+            window.debugLines = [];
+        }
+    }, 2000);
 
     console.log(`Checked ${intersectionsChecked} potential road intersections`);
     console.log(`Road crossing result: crossed=${crossed}, usedLight=${usedTrafficLight}, road=${roadName}`);
@@ -453,6 +489,21 @@ function findIntersectionPoint(x1, y1, x2, y2, x3, y3, x4, y4) {
         x1 + ua * (x2-x1),
         y1 + ua * (y2-y1)
     ];
+}
+
+function findNearestTrafficLight(currentPosition) {
+    if (!window.allTrafficLights) return null;
+    let nearestLight = null;
+    let minDistance = Infinity;
+
+    for (const light of window.allTrafficLights) {
+        const distance = calculateDistance(currentPosition.lat, currentPosition.lng, light.lat, light.lng);
+        if (distance < minDistance) {
+            minDistance = distance;
+            nearestLight = { ...light, distance };
+        }
+    }
+    return nearestLight;
 }
 
 function findNearbyTrafficLights(lat, lon, radius) {
