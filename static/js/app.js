@@ -1282,6 +1282,36 @@ function checkRoadCrossing(previousPosition, currentPosition) {
             const roadSegmentStart = segment.coordinates[i];
             const roadSegmentEnd = segment.coordinates[i + 1];
 
+            // Draw debug lines for visualization
+            const userPathLine = L.polyline([
+                [previousPosition.lat, previousPosition.lng],
+                [currentPosition.lat, currentPosition.lng]
+            ], {
+                color: 'blue',
+                weight: 3,
+                dashArray: '5, 10',
+                opacity: 0.8
+            }).addTo(map);
+
+            const roadSegmentLine = L.polyline([
+                [roadSegmentStart.lat, roadSegmentStart.lng],
+                [roadSegmentEnd.lat, roadSegmentEnd.lng]
+            ], {
+                color: 'red',
+                weight: 3,
+                opacity: 0.8
+            }).addTo(map);
+
+            // Store lines for cleanup
+            window.debugLines = window.debugLines || [];
+            window.debugLines.push(userPathLine, roadSegmentLine);
+
+            // Remove debug lines after 2 seconds
+            setTimeout(() => {
+                userPathLine.remove();
+                roadSegmentLine.remove();
+            }, 2000);
+
             // Check if user path intersects this road segment
             if (doLineSegmentsIntersect(
                 previousPosition.lat, previousPosition.lng,
