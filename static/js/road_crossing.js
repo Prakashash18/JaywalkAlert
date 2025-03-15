@@ -369,7 +369,7 @@ function checkIfTrafficLightUsed(crossingPoint) {
     console.log(`Checking ${window.allTrafficLights.length} traffic lights for proximity to crossing point:`, crossingPoint);
 
     // Define "used traffic light" as being within 20 meters of a traffic light
-    const MAX_TRAFFIC_LIGHT_DISTANCE = 20; // meters
+    const MAX_TRAFFIC_LIGHT_DISTANCE = 10; // meters
     console.log(`MAX_TRAFFIC_LIGHT_DISTANCE threshold: ${MAX_TRAFFIC_LIGHT_DISTANCE} meters`);
 
     let closestDistance = Number.MAX_VALUE;
