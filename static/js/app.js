@@ -1126,8 +1126,12 @@ function updatePosition(position) {
 
         // Check for road crossing
         if (previousPosition && roadDetectionActive) {
+            console.log("Road detection active:", roadDetectionActive);
+            console.log("Previous position available:", previousPosition);
             const currentPosition = { lat: latitude, lng: longitude };
+            console.log("Checking crossing between previous and current position");
             const crossingResult = checkRoadCrossing(previousPosition, currentPosition);
+            console.log("Crossing check result:", crossingResult);
 
             if (crossingResult.crossed) {
                 const statusText = crossingResult.usedTrafficLight ?

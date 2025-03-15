@@ -210,12 +210,15 @@ let crossingPoints = [];
 // Check if user has crossed a road
 function checkRoadCrossing(prevPosition, currentPosition) {
     console.log(`=== START ROAD CROSSING CHECK ===`);
+    console.log('Road segments available:', roadSegments ? roadSegments.length : 0);
     
     if (!prevPosition || !currentPosition) {
         console.warn("Missing position data - cannot check road crossing");
         return { crossed: false };
     }
 
+    console.log("Previous position:", prevPosition);
+    console.log("Current position:", currentPosition);
     console.log("Checking road crossing between:", 
                 `(${prevPosition.lat.toFixed(6)}, ${prevPosition.lng.toFixed(6)})`,
                 `and (${currentPosition.lat.toFixed(6)}, ${currentPosition.lng.toFixed(6)})`);
