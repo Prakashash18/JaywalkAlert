@@ -1078,9 +1078,16 @@ function updatePosition(position) {
 
     if (!map) return;
 
-    // Save previous position for road crossing detection
+    // Save previous position for road crossing detection if moved more than 10m
     if (userMarker) {
-        previousPosition = userMarker.getLatLng();
+        const currentLatLng = L.latLng(latitude, longitude);
+        const markerLatLng = userMarker.getLatLng();
+        const distance = currentLatLng.distanceTo(markerLatLng);
+        
+        if (distance >= 10) { // 10 meters threshold
+            previousPosition = markerLatLng;
+            console.log(`Moved ${distance.toFixed(2)}m - updating previous position`);
+        }
     }
 
     // Create or update user marker
