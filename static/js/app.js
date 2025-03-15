@@ -985,7 +985,7 @@ function continueWithManualLocation(lat, lon) {
 function showNearbyTrafficLights() {
     // Make sure we have user location and traffic lights data
     if (!userMarker || !window.allTrafficLights) {
-        return;
+                return;
     }
 
     // Get user position
@@ -1224,44 +1224,6 @@ function addRoadSegmentsToMap(segments) {
 }
 
 
-// // Placeholder for road crossing detection logic - Replace with actual implementation
-// function checkRoadCrossing(previousPosition, currentPosition) {
-//     // Replace with your actual road crossing detection algorithm
-//     // This is a placeholder, it always returns false
-//     const crossed = false;
-//     let usedTrafficLight = false;
-//     let roadName = 'Unknown Road';
-
-//     // Simulate checking for crossing and traffic light usage
-//     for (let i = 0; i < roadSegments.length; i++) {
-//         const segment = roadSegments[i];
-//         if (isPointInPolygon(currentPosition, segment.coordinates)) {
-//             crossed = true;
-//             roadName = segment.name;
-//             // Simulate checking if a traffic light was used
-//             usedTrafficLight = Math.random() < 0.5; // 50% chance of using a traffic light
-//             break;
-//         }
-//     }
-
-//     return { crossed, usedTrafficLight, roadName };
-
-// }
-
-// // Helper function to check if a point is inside a polygon
-// function isPointInPolygon(point, polygon) {
-//   // Ray casting algorithm to check point in polygon
-//   let inside = false;
-//   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-//     const xi = polygon[i].lng, yi = polygon[i].lat;
-//     const xj = polygon[j].lng, yj = polygon[j].lat;
-//     const intersect = ((yi > point.lng) != (yj > point.lng))
-//       && (point.lat < (xj - xi) * (point.lng - yi) / (yj - yi) + xi);
-//     if (intersect) inside = !inside;
-//   }
-//   return inside;
-// }
-
 // Road crossing detection algorithm
 function checkRoadCrossing(previousPosition, currentPosition) {
     if (!previousPosition || !currentPosition || !roadSegments || roadSegments.length === 0) {
@@ -1311,7 +1273,8 @@ function checkRoadCrossing(previousPosition, currentPosition) {
                 }).addTo(map);
 
                 window.debugLines = window.debugLines || [];
-                window.debugLines.push(userPathLine);
+                let visualLines = [];
+                visualLines.push(userPathLine);
             }
 
             if (roadSegmentStart && roadSegmentEnd && 
@@ -1327,18 +1290,14 @@ function checkRoadCrossing(previousPosition, currentPosition) {
                     opacity: 0.8
                 }).addTo(map);
 
-                window.debugLines = window.debugLines || [];
-                window.debugLines.push(roadSegmentLine);
+                visualLines.push(roadSegmentLine);
             }
 
-            // Store lines for cleanup
-            window.debugLines = window.debugLines || [];
-            window.debugLines.push(userPathLine, roadSegmentLine);
+            window.debugLines.push(...visualLines);
 
-            // Remove debug lines after 2 seconds
+            // Remove lines after 2 seconds
             setTimeout(() => {
-                userPathLine.remove();
-                roadSegmentLine.remove();
+                visualLines.forEach(line => line.remove());
             }, 2000);
 
             // Check if user path intersects this road segment
