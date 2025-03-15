@@ -54,12 +54,12 @@ async function loadRoadSegments(lat, lon, radius) {
 
         const data = await response.json();
         console.log('OSM Data received:', data);
-        
+
         // Update loading message if we have access to the function
         if (typeof window.showLoading === 'function') {
             window.showLoading(`Processing ${data.elements.length} OpenStreetMap elements...`);
         }
-        
+
         // Process the OSM data to extract road segments
         const nodes = {};
         const ways = [];
@@ -208,182 +208,97 @@ function displayRoadSegments() {
 let crossingPoints = [];
 
 // Check if user has crossed a road
-function checkRoadCrossing(prevPosition, currentPosition) {
+function checkRoadCrossing(previousPosition, currentPosition) {
     console.log(`=== START ROAD CROSSING CHECK ===`);
-    console.log('Road segments available:', roadSegments ? roadSegments.length : 0);
-    
-    if (!prevPosition || !currentPosition) {
-        console.warn("Missing position data - cannot check road crossing");
-        return { crossed: false };
-    }
-
-    console.log("Previous position:", prevPosition);
+    console.log("Previous position:", previousPosition);
     console.log("Current position:", currentPosition);
-    console.log("Checking road crossing between:", 
-                `(${prevPosition.lat.toFixed(6)}, ${prevPosition.lng.toFixed(6)})`,
-                `and (${currentPosition.lat.toFixed(6)}, ${currentPosition.lng.toFixed(6)})`);
-    
-    // Calculate distance between points
-    const movementDistance = calculateDistance(
-        prevPosition.lat, prevPosition.lng,
-        currentPosition.lat, currentPosition.lng
-    );
-    console.log(`Movement distance: ${movementDistance.toFixed(2)} meters`);
-    
-    // If movement is too small, it might be GPS jitter
-    if (movementDistance < 2) {
-        console.log("Movement distance too small - likely GPS jitter, skipping check");
+
+    if (!previousPosition || !currentPosition || !roadSegments) {
+        console.warn("Missing data for road crossing check");
         return { crossed: false };
     }
 
-    // Convert positions to arrays
-    const startPoint = [prevPosition.lat, prevPosition.lng];
-    const endPoint = [currentPosition.lat, currentPosition.lng];
+    // Create a line segment representing user movement
+    const userPath = {
+        start: [previousPosition.lat, previousPosition.lng],
+        end: [currentPosition.lat, currentPosition.lng]
+    };
 
-    // First check if we have traffic light data
-    if (!window.allTrafficLights || window.allTrafficLights.length === 0) {
-        console.error("No traffic light data available for jaywalking detection");
-        return { crossed: false };
-    }
-    
-    console.log(`Traffic lights data available: ${window.allTrafficLights.length} lights`);
-
-    // Check road segments data
-    if (!roadSegments || roadSegments.length === 0) {
-        console.error("No road segments data available - cannot detect crossings");
-        return { crossed: false };
-    }
-    
-    console.log(`Road segments data available: ${roadSegments.length} segments`);
-
-    // Get roads with traffic lights nearby
-    const roadsWithTrafficLights = new Set();
-    let checkedSegments = 0;
-    let skippedSegments = 0;
-
-    // Pre-filter roads with traffic lights
-    for (const segment of roadSegments) {
-        // Skip small residential roads unless explicitly looking for them
-        if (segment.roadType === 'residential' || segment.roadType === 'service') {
-            skippedSegments++;
-            continue;
-        }
-
-        checkedSegments++;
-        
-        // Check if any traffic light is near this road segment
-        let hasNearbyTrafficLight = false;
-        for (const light of window.allTrafficLights) {
-            // Check distance from traffic light to road segment
-            const distanceToSegment = distanceToLineSegment(
-                light.lat, light.lon,
-                segment.coordinates[0][0], segment.coordinates[0][1],
-                segment.coordinates[1][0], segment.coordinates[1][1]
-            );
-
-            if (distanceToSegment <= 1000) { // 1000 meters (1km) threshold
-                hasNearbyTrafficLight = true;
-                roadsWithTrafficLights.add(segment.id);
-                break;
-            }
-        }
-    }
-
-    console.log(`Checked ${checkedSegments} road segments (skipped ${skippedSegments} residential/service roads)`);
-    console.log(`Found ${roadsWithTrafficLights.size} roads with nearby traffic lights`);
-
-    // If no roads with traffic lights are found, we can't detect jaywalking
-    if (roadsWithTrafficLights.size === 0) {
-        console.warn("No roads with traffic lights found in the area - cannot detect jaywalking");
-        return { crossed: false };
-    }
-
+    let crossed = false;
+    let roadName = 'Unknown Road';
+    let usedTrafficLight = false;
     let intersectionsChecked = 0;
-    
-    // Check for intersection with roads that have traffic lights
+
+    // Check each road segment
     for (const segment of roadSegments) {
-        // Skip if this road doesn't have traffic lights nearby
-        if (!roadsWithTrafficLights.has(segment.id)) {
-            continue;
-        }
+        if (!segment.coordinates || segment.coordinates.length < 2) continue;
 
-        intersectionsChecked++;
-        
-        // Log details about this segment for debugging
-        console.log(`Checking road segment ${segment.id}: ${segment.roadName || 'Unnamed'} (${segment.roadType})`);
-        console.log(`  Segment coordinates: [${segment.coordinates[0][0]}, ${segment.coordinates[0][1]}] to [${segment.coordinates[1][0]}, ${segment.coordinates[1][1]}]`);
+        // Create line segments for each road segment part
+        for (let i = 0; i < segment.coordinates.length - 1; i++) {
+            const roadSegmentLine = {
+                start: segment.coordinates[i],
+                end: segment.coordinates[i + 1]
+            };
 
-        // Check for intersection
-        const doesIntersect = lineSegmentsIntersect(
-            startPoint[0], startPoint[1],
-            endPoint[0], endPoint[1],
-            segment.coordinates[0][0], segment.coordinates[0][1],
-            segment.coordinates[1][0], segment.coordinates[1][1]
-        );
-        
-        console.log(`  Intersection check result: ${doesIntersect ? 'INTERSECTS ✓' : 'No intersection ✗'}`);
+            // Check if user path intersects with road segment
+            if (doLineSegmentsIntersect(
+                userPath.start[0], userPath.start[1],
+                userPath.end[0], userPath.end[1],
+                roadSegmentLine.start[0], roadSegmentLine.start[1],
+                roadSegmentLine.end[0], roadSegmentLine.end[1]
+            )) {
+                crossed = true;
+                roadName = segment.name || 'Unknown Road';
+                console.log(`Road crossing detected at ${roadName}`);
 
-        if (doesIntersect) {
-            console.log(`🛣️ Detected intersection with road: ${segment.roadName || 'Unnamed Road'}`);
+                // Check if any traffic light is nearby (within 50m of crossing point)
+                const intersectionPoint = findIntersectionPoint(
+                    userPath.start[0], userPath.start[1],
+                    userPath.end[0], userPath.end[1],
+                    roadSegmentLine.start[0], roadSegmentLine.start[1],
+                    roadSegmentLine.end[0], roadSegmentLine.end[1]
+                );
 
-            // Calculate the exact crossing point
-            const crossingPoint = findIntersectionPoint(
-                startPoint[0], startPoint[1],
-                endPoint[0], endPoint[1],
-                segment.coordinates[0][0], segment.coordinates[0][1],
-                segment.coordinates[1][0], segment.coordinates[1][1]
-            );
+                if (intersectionPoint) {
+                    // Check nearby traffic lights
+                    const nearbyLights = findNearbyTrafficLights(
+                        intersectionPoint[0],
+                        intersectionPoint[1],
+                        50 // 50 meter radius
+                    );
 
-            // Store and visualize crossing point
-            if (crossingPoint) {
-                console.log(`📍 Crossing point: (${crossingPoint[0].toFixed(6)}, ${crossingPoint[1].toFixed(6)})`);
+                    if (nearbyLights.length > 0) {
+                        // Check if user passed near any of these lights
+                        for (const light of nearbyLights) {
+                            const distToStart = calculateDistance(
+                                previousPosition.lat, previousPosition.lng,
+                                light.lat, light.lng
+                            );
+                            const distToEnd = calculateDistance(
+                                currentPosition.lat, currentPosition.lng,
+                                light.lat, light.lng
+                            );
 
-                crossingPoints.push({
-                    point: crossingPoint,
-                    timestamp: new Date(),
-                    roadName: segment.roadName || 'Unnamed Road',
-                    segment: segment
-                });
-
-                // Draw crossing point on map
-                drawCrossingPoint(crossingPoint, segment.roadName || 'Unnamed Road');
-
-                // Check if traffic light was used
-                const usedTrafficLight = checkIfTrafficLightUsed(crossingPoint);
-
-                // Record both legal and illegal crossings to the backend
-                recordJaywalking(crossingPoint[0], crossingPoint[1], segment.roadName || 'Unnamed Road', usedTrafficLight);
-                
-                if (!usedTrafficLight) {
-                    console.log(`⚠️ JAYWALKING DETECTED at ${segment.roadName || 'Unnamed Road'}!`);
-                    console.log(`=== END ROAD CROSSING CHECK: JAYWALKING DETECTED ===`);
-                    
-                    return {
-                        crossed: true,
-                        usedTrafficLight: false,
-                        roadName: segment.roadName || 'Unnamed Road',
-                        crossingPoint: crossingPoint
-                    };
-                } else {
-                    console.log(`✅ Road crossed at traffic light at ${segment.roadName || 'Unnamed Road'}`);
-                    console.log(`=== END ROAD CROSSING CHECK: LEGAL CROSSING ===`);
-                    
-                    return {
-                        crossed: true,
-                        usedTrafficLight: true,
-                        roadName: segment.roadName || 'Unnamed Road',
-                        crossingPoint: crossingPoint
-                    };
+                            // If user was close to traffic light during crossing
+                            if (distToStart < 10 || distToEnd < 10) {
+                                usedTrafficLight = true;
+                                console.log("Traffic light was used for crossing");
+                                break;
+                            }
+                        }
+                    }
                 }
-            } else {
-                console.warn("⚠️ Could not calculate crossing point despite intersection detected");
+                return { crossed, usedTrafficLight, roadName };
             }
+            intersectionsChecked++;
         }
     }
 
-    console.log(`Checked ${intersectionsChecked} potential intersections with roads that have traffic lights`);
-    console.log(`=== END ROAD CROSSING CHECK: NO CROSSING DETECTED ===`);
-    return { crossed: false };
+    console.log(`Checked ${intersectionsChecked} potential road intersections`);
+    console.log(`Road crossing result: crossed=${crossed}, usedLight=${usedTrafficLight}, road=${roadName}`);
+    console.log(`=== END ROAD CROSSING CHECK ===`);
+
+    return { crossed, usedTrafficLight, roadName };
 }
 
 // Draw a crossing point on the map
@@ -409,12 +324,12 @@ function drawCrossingPoint(point, roadName) {
 // Check if traffic light was used
 function checkIfTrafficLightUsed(crossingPoint) {
     console.log(`=== CHECKING IF TRAFFIC LIGHT USED ===`);
-    
+
     if (!window.allTrafficLights) {
         console.error("No traffic lights data available!");
         return false;
     }
-    
+
     console.log(`Checking ${window.allTrafficLights.length} traffic lights for proximity to crossing point:`, crossingPoint);
 
     // Define "used traffic light" as being within 20 meters of a traffic light
@@ -429,7 +344,7 @@ function checkIfTrafficLightUsed(crossingPoint) {
             crossingPoint[0], crossingPoint[1],
             light.lat, light.lon
         );
-        
+
         // Keep track of closest light for debugging
         if (distance < closestDistance) {
             closestDistance = distance;
@@ -441,7 +356,7 @@ function checkIfTrafficLightUsed(crossingPoint) {
             return true;
         }
     }
-    
+
     // If we got here, no traffic light was used
     console.log(`❌ No traffic light used. Closest light (ID: ${closestLight?.id}) was ${closestDistance.toFixed(2)}m away`);
     console.log(`=== TRAFFIC LIGHT CHECK COMPLETE: NOT USED ===`);
@@ -451,7 +366,7 @@ function checkIfTrafficLightUsed(crossingPoint) {
 // Record jaywalking incident to the server
 function recordJaywalking(lat, lon, roadName, usedTrafficLight = false) {
     console.log(`Recording road crossing: ${roadName}, Used traffic light: ${usedTrafficLight}`);
-    
+
     fetch('/record_jaywalking', {
         method: 'POST',
         headers: {
@@ -477,7 +392,7 @@ function recordJaywalking(lat, lon, roadName, usedTrafficLight = false) {
 }
 
 // Geometric utility functions
-function lineSegmentsIntersect(x1, y1, x2, y2, x3, y3, x4, y4) {
+function doLineSegmentsIntersect(x1, y1, x2, y2, x3, y3, x4, y4) {
     // Handle edge cases - check if lines are parallel
     const denominator = ((y4-y3)*(x2-x1) - (x4-x3)*(y2-y1));
     if (denominator === 0) {
@@ -540,6 +455,33 @@ function findIntersectionPoint(x1, y1, x2, y2, x3, y3, x4, y4) {
     ];
 }
 
+function findNearbyTrafficLights(lat, lon, radius) {
+    if (!window.allTrafficLights) return [];
+    return window.allTrafficLights.filter(light => {
+        const distance = calculateDistance(lat, lon, light.lat, light.lng);
+        return distance <= radius;
+    });
+}
+
+function calculateDistance(lat1, lon1, lat2, lon2) {
+    // Haversine formula for accurate distance calculation
+    const R = 6371e3; // metres
+    const φ1 = lat1 * Math.PI/180; // φ, λ in radians
+    const φ2 = lat2 * Math.PI/180;
+    const Δφ = (lat2-lat1) * Math.PI/180;
+    const Δλ = (lon2-lon1) * Math.PI/180;
+
+    const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+              Math.cos(φ1) * Math.cos(φ2) *
+              Math.sin(Δλ/2) * Math.sin(Δλ/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+
+    const d = R * c; // in metres
+    return d;
+}
+
+
 // Export functions for use in other scripts
 window.loadRoadSegments = loadRoadSegments;
 window.displayRoadSegments = displayRoadSegments;
+window.checkRoadCrossing = checkRoadCrossing;
